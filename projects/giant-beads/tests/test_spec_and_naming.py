@@ -186,8 +186,9 @@ def test_project_presets_only_beads():
     data = json.loads(
         (PROJECT_DIR / "presets.json").read_text(encoding="utf-8"))
     presets = data["presets"]
-    assert sorted(presets) == ["bead_D", "bead_default", "bead_defender_rear_v2",
-                              "bead_smooth"]
+    assert sorted(presets) == ["bead_D", "bead_default",
+                               "bead_defender_front_v2",
+                               "bead_defender_rear_v2", "bead_smooth"]
     for name, p in presets.items():
         assert p["template"].startswith("bead")
         if name != "bead_smooth":

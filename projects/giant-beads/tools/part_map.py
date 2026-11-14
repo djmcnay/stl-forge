@@ -130,6 +130,19 @@ class Canvas:
         self.d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr],
                        outline=colour, width=w)
 
+    def ellipse(self, c, rx, ry, colour, width, dotted=False):
+        if dotted:
+            pts = [(c[0] + rx * math.cos(2 * math.pi * i / 96),
+                    c[1] + ry * math.sin(2 * math.pi * i / 96))
+                   for i in range(96)]
+            self.path(pts, colour, width, dotted, True)
+            return
+        w = max(1, int(round(width * self.ss)))
+        cx, cy = c[0] * self.ss, c[1] * self.ss
+        self.d.ellipse([cx - rx * self.ss, cy - ry * self.ss,
+                        cx + rx * self.ss, cy + ry * self.ss],
+                       outline=colour, width=w)
+
     def text(self, xy, s, size, colour="#111111", bold=False):
         f = load_font(size * self.ss, bold)
         self.d.text((xy[0] * self.ss, xy[1] * self.ss), s, font=f, fill=colour)
@@ -202,6 +215,8 @@ def draw_shape(draw, s, colour, width):
             draw.rounded_rect(b, s["radius"], colour, width)
     elif kind == "circle":
         draw.circle(s["c"], s["r"], colour, width)
+    elif kind == "ellipse":
+        draw.ellipse(s["c"], s["rx"], s["ry"], colour, width)
     elif kind == "circles":
         for c in s["centres"]:
             draw.circle(c, s["radius"], colour, width)
@@ -227,7 +242,10 @@ def draw_shape(draw, s, colour, width):
 
 
 # ---- ink -> parts ------------------------------------------------------
-def reference_mask(path=OVERLAY):
+def reference_mask(path=None):
+    # the default is resolved at call time: `use_view` rebinds OVERLAY, and a
+    # default argument would still be pointing at the view imported first
+    path = path or OVERLAY
     rgb = np.asarray(Image.open(path).convert("RGB")).astype(int)
     r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
     return (r > 140) & (g < 130) & (b > 60) & ((r - g) > 60) & ((b - g) > 30)

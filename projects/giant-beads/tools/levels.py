@@ -14,6 +14,12 @@ ROLES = [
     ("raised_tyre", "#0E7A55", "RAISED  -  spare tyre", False),
     ("raised_wheel", "#148F77", "RAISED  -  steel wheel", False),
     ("raised_seam", "#7DCE7A", "RAISED  -  waist seam", False),
+    ("raised_bonnet", "#B9770E", "RAISED  -  bonnet", False),
+    ("raised_bumper", "#7E5109", "RAISED  -  bumper", False),
+    ("raised_badge", "#2E86C1", "RAISED TO THE FACE  -  badge on the grille", False),
+    ("grille", "#1F618D", "GRILLE  -  recessed, criss-cross mesh", False),
+    ("etch_raised", "#4A235A", "ETCHED ON THE RAISED LEVEL  -  bonnet pressing",
+     False),
     ("delete", "#98A0A5", "PROPOSED DELETE  -  your call", True),
     ("omit", "#BFC5C9", "OMIT  -  agreed, wasted at bead size", True),
 ]
@@ -25,7 +31,9 @@ ROLE_DOTTED = {r[0]: r[3] for r in ROLES}
 
 # Stroke weights for the clean sketch, which draws one line per feature.
 STROKE = {"silhouette": 4.0, "etch": 3.0, "lights": 3.0,
-          "raised_tyre": 3.0, "raised_wheel": 3.0, "raised_seam": 3.0}
+          "raised_tyre": 3.0, "raised_wheel": 3.0, "raised_seam": 3.0,
+          "raised_bonnet": 3.0, "raised_bumper": 3.0, "raised_badge": 3.0,
+          "grille": 3.0, "etch_raised": 3.0}
 
 # The sketch sheet talks about what will be *built* rather than about parts, so
 # its headings differ slightly from the part map's.  Same colours, same order:
@@ -37,6 +45,11 @@ SKETCH_HEAD = {
     "raised_tyre": "RAISED  -  spare tyre",
     "raised_wheel": "RAISED  -  steel wheel",
     "raised_seam": "RAISED  -  waist seam",
+    "raised_bonnet": "RAISED  -  bonnet",
+    "raised_bumper": "RAISED  -  bumper",
+    "raised_badge": "RAISED TO THE FACE  -  badge on the grille",
+    "grille": "GRILLE  -  recessed, criss-cross mesh",
+    "etch_raised": "ETCHED ON THE RAISED LEVEL  -  bonnet pressing",
 }
 SKETCH_ORDER = [k for k in ROLE_ORDER if k in SKETCH_HEAD]
 LEVELS = [(k, ROLE_COLOUR[k], SKETCH_HEAD[k]) for k in SKETCH_ORDER]

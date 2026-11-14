@@ -31,6 +31,18 @@
       "template": "bead.scad",
       "width": 120
     },
+    "bead_defender_front_v2": {
+      "detail_relief": 1.0,
+      "hole_diameter": 20,
+      "template": "bead_defender_front_v2.scad",
+      "width": 120
+    },
+    "bead_defender_rear_v2": {
+      "detail_relief": 1.0,
+      "hole_diameter": 20,
+      "template": "bead_defender_rear_v2.scad",
+      "width": 120
+    },
     "bead_smooth": {
       "fillet_radius": 30,
       "hole_diameter": 20,
@@ -46,12 +58,6 @@
       "preview": "assembly",
       "template": "bead.scad",
       "width": 120
-    },
-    "bead_defender_rear_v2": {
-      "template": "bead_defender_rear_v2.scad",
-      "width": 120,
-      "hole_diameter": 20,
-      "detail_relief": 1.0
     }
   }
 }

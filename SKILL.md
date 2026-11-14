@@ -63,7 +63,8 @@ entanglements (a second fillet, a dome) he has not mentioned.
 Completed one-command projects live under `projects/` - currently
 `projects/giant-beads/`: a self-contained builder (`main.py`), its own
 `presets.json`, `templates/` (bead, bead_bear, bead_defender_rear,
-bead_defender_profile, bead_heart, bead_star, bead_flower, sharing the
+bead_defender_rear_v2, bead_defender_front_v2, bead_defender_profile,
+bead_heart, bead_star, bead_flower, sharing the
 common mouth module `bead_common.scad`) and an input-contract
 test suite. NOTE: the legacy `--parts flower` flag still drives
 bead_star.scad at roundness 20 (the pre-template flower); the REAL flower

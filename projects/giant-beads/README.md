@@ -5,6 +5,7 @@ bead artefacts. Owned templates: `templates/bead.scad` (cylinder letter
 bead, two-colour two-body model), `templates/bead_bear.scad` (bear face),
 `templates/bead_defender_profile.scad` (Defender 90 side profile),
 `templates/bead_defender_rear.scad` (Defender 90 rear end),
+`templates/bead_defender_front_v2.scad` (Defender front end, from the trace),
 `templates/bead_heart.scad` (heart bead), `templates/bead_star.scad`
 (star/flower bead), `templates/bead_spacer_wide.scad` (wide tapered
 spacer, hole vertical), `templates/bead_spacer_small.scad` (small
@@ -293,7 +294,7 @@ template turns that data into a bead.
   the face's lines mirrored, but the spare wheel hides part of the door and the
   window, so those grooves stop at the spare tyre's rim.
 
-**Before building the front or the profile view, read
+**Before building the profile view, read
 [`references/bead-build-checklist.md`](references/bead-build-checklist.md)** -
 the order of work, every fault that came back from review on the rear bead, and
 the measurement that catches each one. Measured facts come from
@@ -315,6 +316,61 @@ the trace pipeline behind it are in `tools/README.md`.
 
 Source images: `https://freecadfloorplans.com/wp-content/uploads/2023/05/land-rover-defender.jpg.webp`
 and the principal-supplied Defender photo.
+
+## bead_defender_front_v2.scad — Defender front bead (from the trace)
+
+The second bead built the same way: nothing is drawn in the template.
+`templates/bead_defender_front_data.scad` is generated from
+`references/defender/front-bead-sketch.json` by `tools/bead_scad.py`.
+
+- **The same skeleton as the rear**: silhouette with a 1 mm top-face edge
+  fillet, flat build plate, one etch depth, raised levels as fractions of
+  `height`, the family string-hole well, and no hard edges.
+- **The relief is the car's own depth order.** The bumper is frontmost
+  (`height / 24`), the bonnet stands above the wing tops (`height / 30`), the
+  grille is an opening and therefore goes *in* (`height / 40`), and the badge
+  is an island on the grille's floor raised until it stands 0.6 mm proud of the
+  panel. Headlamps are a lens dome (`height / 30`) inside a shallow chrome
+  bezel ring (`height / 60`); sidelights and indicators are plain lenses
+  (`height / 45`).
+- **The grille is the principal's woven mesh, not the photo's slats.** The
+  mesh is generated once in `tools/grille_mesh.py` (2.4 mm pitch, 0.9 mm
+  groove, clipped to the grille's land) so the sketch sheet and the model
+  cannot disagree, and it is etched into the floor of the grille's recess.
+- **The bonnet's centre pressing** is etched on the bonnet's own top, not on
+  the face, or it would be buried under the raised pad.
+- **The two front tyres hang below the bumper.** The trace draws them as
+  closed shapes of their own, so the profile is cut at the bumper's underside
+  and each tyre becomes a loop below it; the template unions a column of each
+  tyre's footprint into the body's mass, because two prisms that meet along a
+  line stay two shells, and then crowns the surface across the tyre's width.
+- **One smoothing pass, not three.** The trace's bumper corners are square, and
+  the usual three passes chamfer them by more than 2 mm - a change of shape the
+  trace did not ask for. At one pass the delivered profile sits within 0.62 mm
+  of the sketch.
+- **The bumper's raised bar stops short of the wings.** Its foot must land on
+  the flat face; at the car's edge the face has already turned over into the
+  edge fillet, so the bar is inset until it clears it (reported on every run).
+
+Measured: 120.00 x 118.34 x 62.51 mm, 478,838 facets, **one shell**, genus 1
+(one solid with the rope bore through it). The grille's floor measures 727 mm²
+in pieces no larger than 3.3 mm² - the mesh is cutting it - and the tyre
+pocket's band holds only 32 mm², so no ledge is sitting on the wheel's wall.
+
+```bash
+python3 projects/giant-beads/tools/part_map.py --view front   # recolour the trace
+python3 projects/giant-beads/tools/bead_sketch.py --view front # clean sketch + json
+python3 projects/giant-beads/tools/bead_scad.py --view front   # sketch -> SCAD data
+python3 utilities/forge.py --presets projects/giant-beads/presets.json \
+    --only bead_defender_front_v2 --out .tmp/out                 # STL + previews
+python3 -m pytest projects/giant-beads/tests -q                 # 103 tests
+```
+
+Known and harmless: OpenSCAD's *preview* shows a dashed line along the bonnet's
+foot. That is the 0.2 mm cove meeting the face tangentially - a preview
+z-fight on a surface pair that is tangent by design; the rendered mesh measures
+one shell and the cove's profile is continuous. The delivered renders are made
+from the STL, not from the CSG tree, for exactly this reason.
 
 ## bead_heart.scad — heart bead
 

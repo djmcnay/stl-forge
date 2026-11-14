@@ -1,6 +1,6 @@
 # giant-beads tools — the trace → bead pipeline
 
-One path, repeated per elevation. The rear is done; the side and the front are
+One path, repeated per elevation. The rear and the front are done; the side is
 the same walk with a new view module.
 
 ```
@@ -106,13 +106,35 @@ added by request — and refuses to finish if a removal does not match the size 
 expects. `bead_sketch.py` prints the distance from the sketch to the trace ink;
 on the rear that is 2.7 px mean (0.25 mm on a 120 mm bead).
 
-## Adding a view (side, front)
+## The front is the same walk, with three view-declared knobs
+
+`views/front.py` is the second completed view, and it needed three things the
+rear did not. Each is a constant in the view module, so the engines stay free of
+view numbers:
+
+| knob | what it changes | why the front needs it |
+|---|---|---|
+| `TREAD_TOP_PX` | the chassis line: the profile is cut there and each road wheel comes back as a loop of its own | the trace draws the two tyres as closed shapes *below* the bumper, 3 px clear of it. Without the cut the mask's closing welds them to the bumper, the void under the car becomes an enclosed hole and the fill makes it solid |
+| `SMOOTH_PASSES` | how many wobble-smoothing passes the outline gets (default 3) | the trace's bumper corners are square; three passes chamfer them by more than 2 mm, which is a shape change nobody asked for. One pass keeps the delivered profile within 0.62 mm of the sketch |
+| `GRILLE` | pitch, groove and rim land of the criss-cross mesh | the principal's own car has a woven grille, not the photo's slats. The mesh is generated once in `grille_mesh.py` and used by both the sketch sheet and the SCAD data, so they cannot disagree |
+
+Two more things are shared and worth knowing before the next view:
+
+* **`tools/grille_mesh.py`** clips a family of ±45 degree grooves to a rounded
+  rectangle inset by the rim's land. `python3 tools/grille_mesh.py` self-checks.
+* **A view may declare a raised level per part**, not per colour: the front's
+  `pad` kind emits a filled polygon (`RAISED_BONNET`, `RAISED_BUMPER`), an
+  `etch_raised` round rect is cut on the *raised* surface rather than the face,
+  and `lamps` carries a lens radius plus an optional bezel ring.
+
+## Adding a view (side)
 
 1. **Trace it.** Generate/trace the elevation onto the photo and save the pink
    overlay as `references/defender/<view>-trace-overlay.png`. Check the frame
    first: if the overlay is the photo at 2× with no offset, sketch coordinates
-   land on the photo with no fitting (that is how the rear was built — see
-   `overlay_trace.py` for the chamfer fit when it does not).
+   land on the photo with no fitting (that is how the rear was built; the front
+   uses its fitted sketch overlay directly — see `overlay_trace.py` for the
+   chamfer fit).
 2. **Copy the shape of `views/rear.py`** to `views/<view>.py`. Fill in the
    frame (`OVERLAY`, `PHOTO`, `STEM`, `ART_W/H`, `PHOTO_H`, `CX`,
    `BEAD_WIDTH_MM`, `BODY_LEFT/RIGHT`), the probe outline (`BODY_EDGE`,

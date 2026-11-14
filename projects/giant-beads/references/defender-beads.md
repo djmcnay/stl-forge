@@ -7,6 +7,7 @@ with. Read it before starting the front or the profile.
 ## Local reference files
 
 - `references/defender/side.png` — authoritative side-view reference supplied by the principal (carsized, Defender 90 2007 side view).
+- `references/defender/front.png` — authoritative front-view reference supplied by the principal (carsized, Defender 90 2007 front view).
 - `references/defender/rear.png` — authoritative rear-view reference supplied by the principal (carsized, Defender 90 2007 rear view).
 - `references/defender/side-trace-overlay.png` — corrected trace overlay: green body outline including the side step, orange door seams/handle/hinges, cyan windows, yellow road wheels and spare. Mirror, mudflaps and exhaust are deliberately omitted.
 - `references/defender/rear-trace-overlay.png` — approved rear trace overlay (pink monochrome, doubled panel lines).
@@ -30,7 +31,11 @@ Do not send these to `~/Downloads`; only finished STL/3MF deliverables go there.
 | `side-sketch-1bit.png` | 1-bit binarised version of the cleaned render |
 | `side-sketch.svg` | vector trace, Fusion 360 import |
 | `side-sketch-overlay.png` | cleaned sketch fitted over `side.png` |
-| `rear-sketch-prompt.txt` / `side-sketch-prompt.txt` | frozen prompts |
+| `front-sketch.png` | front sketch, raw Qwen render (seed 42, third prompt iteration) |
+| `front-sketch-1bit.png` | 1-bit binarised version |
+| `front-sketch.svg` | vector trace, Fusion 360 import (69 paths) |
+| `front-sketch-overlay.png` | sketch fitted over `front.png` |
+| `rear-sketch-prompt.txt` / `side-sketch-prompt.txt` / `front-sketch-prompt.txt` | frozen prompts |
 
 `side-trace-overlay.png` is the older hand trace and is kept separately; it is not
 produced by this pipeline. Scratch renders and rejected seeds stay in the gitignored
@@ -465,6 +470,121 @@ Still missing from the drawing, to add by hand when tracing:
 Hinges, wing mirror and mud flaps are all absent, as requested. Wheels, nuts, arches,
 both windows, roof window, running board, gutter and door handle sit tight on the
 photo.
+
+## Front bead build
+
+The front follows the same route as the rear: the fitted sketch is the trace,
+`tools/part_map.py --view front` recolours it, the clean sketch resolves it, and
+`tools/bead_scad.py --view front` bakes it into
+`templates/bead_defender_front_data.scad` for
+`templates/bead_defender_front_v2.scad`.
+
+**What the part map settled** (`front-parts-by-colour.png`): body, bumper and
+the two tyres are the profile; the windscreen frame and the two front-panel
+seams are etched; the bonnet and the bumper are raised, each at its own height;
+the six lamps are raised; the grille is the one part that is redrawn (see
+below); the badge sits on the grille; the wipers, the badge lettering and the
+grille panel's own shut lines are declared as omissions. `grille_surround` is
+omitted because its shut line sits 1.9 mm from the grille's rim and the two
+grooves would merge at bead size. The part map reproduces all 111,301 ink
+pixels and orphans 605 (0.5%, stray sketch fragments).
+
+**The grille is the principal's, not the photo's.** "on the real thing i'd like
+the grille of the landrover to be a very close criss-cross etch (which matches
+my actual Defender grill not the one that came in the photo)". So the traced
+slats are replaced by a generated mesh - 2.4 mm pitch, 0.9 mm groove, 0.6 mm
+land inside the rim - etched into the floor of a 1.5 mm recess with a 1 mm
+quarter-round lip. `tools/grille_mesh.py` produces the grooves once for both the
+sheet and the model. This is a declared shape change, confined to the grille.
+
+**Levels and why** (a squashed model of the car, so the height of a level is how
+far that part is in front of the panel):
+
+| part | level | height |
+|---|---|---|
+| bumper | raised, frontmost | `height / 24` |
+| bonnet | raised, stands above the wing tops | `height / 30` |
+| bonnet centre pressing | etched on the bonnet's *own top* | `etch_depth` |
+| grille | recessed | `height / 40` |
+| badge | island on the grille's floor, 0.6 mm proud of the panel | `height / 40 + 0.6` |
+| headlamp lens | raised dome | `height / 30` |
+| headlamp bezel | raised ring | `height / 60` |
+| sidelight / indicator | raised lens | `height / 45` |
+| windscreen frame, panel seams | etched | `etch_depth` |
+| tyres | recessed and crowned across their width | `height / 20` deep |
+
+**The wheels are loops, not the profile.** The trace draws each tyre as a closed
+shape 3 px below the bumper, so `views/front.py` declares `TREAD_TOP_PX` and the
+silhouette is cut at the bumper's underside; each tyre comes back as a loop in
+`tread_loops`. The template unions a column of each tyre's footprint into the
+body's mass - two prisms that meet along a line stay two shells, and the first
+three attempts did exactly that - then cuts the pocket and fills it with the
+crowned tread.
+
+**Measured on the delivered file** (`tools/stl_check.py`): 120.00 x 118.34 x
+62.51 mm, 478,838 facets, **1 shell**, genus 1. Horizontal faces: 727 mm² in the
+grille's floor band in pieces no larger than 3.3 mm² (the mesh is cutting it),
+32 mm² in the tyre pocket's band (no ledge on the wheel's wall), 159 mm² at the
+bonnet pressing's floor, 518 mm² at the bumper's top. The delivered profile sits
+within 0.62 mm of the sketch outline.
+
+**Two things to know before the next view** (both are in
+`references/bead-build-checklist.md` and `tools/README.md`): the *order* of the
+mask operations matters - fill then close to get the body, close then fill to
+get the wheels, because closing first welds the bumper to the tyres and the fill
+then makes the void under the car solid; and a pad's foot must be measured
+against the outline the body is *built* from, not the raw trace, because the
+clean-up moves a square corner by over a millimetre.
+
+**Known and harmless.** OpenSCAD's preview draws a dashed line along the
+bonnet's foot: the 0.2 mm cove is tangent to the face by design, and the preview
+z-fights on tangent surfaces. The rendered mesh measures one shell. Delivered
+renders are made from the STL, not from the CSG tree.
+
+## Front sketch stage
+
+The front uses the same pipeline as the rear and side, against
+`references/defender/front.png` (640x780, carsized). Prompt frozen in
+`references/defender/front-sketch-prompt.txt`; render at roughly the reference
+aspect:
+
+```bash
+M=~/.cache/huggingface/hub/models--OsaurusAI--Qwen-Image-2.1-Turbo-mflux-8bit/snapshots/b03f3e21956b3f492f59f16299ec901c237bbc4e
+/Users/djmcnay/.local/bin/mflux-generate-qwen-2.1-edit --model "$M" \
+  --base-model qwen-image-2.1-turbo --quantize 8 \
+  --image-paths references/defender/front.png \
+  --prompt-file references/defender/front-sketch-prompt.txt \
+  --negative-prompt "wing mirror, mud flaps, hanging panels, wide lozenge tyres, \
+door hinges, exhaust, shadow, shading, grey, hatching, texture, tyre tread, \
+lettering, perspective, photo background, aerial, dense grille mesh" \
+  --width 832 --height 1024 --steps 8 --seed 42 --guidance 1 --low-ram --output out.png
+
+python3 tools/trace_sketch.py out.png out-1bit.png out.svg 0.5 200
+python3 tools/overlay_trace.py references/defender/front.png out.png \
+    references/defender/front-sketch-overlay.png
+```
+
+**Candidate: seed 42, third prompt iteration.** Two earlier iterations are
+rejected: v1 drew both wing mirrors and a dense grille mesh, v2 kept wide
+lozenge-shaped tyres that read as mud flaps. v3 forbids the mirrors in the
+positive prompt as well as the negative one, caps the grille at a few vertical
+bars, and specifies the tyres as narrow upright shapes cut off by the bottom edge.
+
+Numbers: 69 SVG paths, IoU 1.0000 against the bitmap, overlay scale 0.771, offset
+(-2, 4), mean edge distance 1.31 px, 89.6% of sketch ink within 3 px of a photo
+edge.
+
+What the overlay confirms and what still needs a hand:
+
+- The two upright tyre shapes land exactly on the real front tyres. They look like
+  flaps in isolation but they are in the right place; keep them.
+- Headlight circles, the small sidelight and indicator circles, the bumper, the
+  windscreen with its wiper lines, and the roof seam all sit on the photo.
+- The sketch roof is a shallow dome; the photo roof is flatter with a harder
+  corner. Flatten it when tracing, same correction as the rear sketch.
+- The grille is deliberately four bars, not the photo's square mesh. That is the
+  intended simplification.
+- The wing mirrors are correctly absent, so the bead will not carry them.
 
 ## Trace conventions
 

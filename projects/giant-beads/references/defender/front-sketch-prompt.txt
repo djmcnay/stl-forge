@@ -1,0 +1,19 @@
+Convert this photograph of the front of a Land Rover Defender into a clean black-and-white technical line drawing, exactly like a blueprint outline prepared for CAD tracing. Pure white background, crisp uniform black outlines only, no grey, no shading, no hatching, no gradients, no textures, no photographic detail, no background scenery. Keep the vehicle perfectly straight-on from the front, centred, and keep the same proportions as the reference.
+
+Draw only these features as simple, closed, evenly weighted black lines:
+- One continuous outer silhouette of the body: the flat roof edge, the squared upper corners, the vertical windscreen pillars, the bonnet line, the flat front wings, the vertical body sides and the squared lower body corners.
+- The windscreen as one large rectangle with rounded corners, plus two short wiper lines across its lower edge.
+- One straight horizontal line just below the roof edge for the roof-to-body seam.
+- The two round headlights, one on each side, each as a large clean circle with a smaller concentric circle inside.
+- One small circle beside each headlight for the sidelight and one small circle below each for the indicator.
+- The front grille as one large rounded rectangle in the centre of the front panel, containing only four evenly spaced vertical lines. Keep the grille simple: an outline with a few vertical bars, not a dense mesh or grid.
+- One empty oval outline in the centre of the grille for the badge, with no lettering.
+- The bonnet as one horizontal line above the front panel, plus the raised centre panel outline.
+- The front bumper as one long horizontal rectangle across the full width below the front panel.
+- Two front wheel arches at the lower corners: each a clean semicircular arc cut into the lower body, and below that arc one narrow upright tyre shape, rounded at the top and cut off flat by the bottom edge of the image. Each tyre is about half as wide as it is tall, with straight sides and a curved top - not a wide lozenge, not a rectangle, not a flap.
+
+The front of this vehicle has no wing mirror, no mud flap and no hanging rectangular panels. The lower corners below the bumper are empty white space apart from the two narrow upright tyres.
+
+Deliberately omit the wing mirrors, the mud flaps, the door hinges, the exhaust, any lettering or badges, the interior seats and steering wheel, the aerial, and all tyre tread detail.
+
+Even line weight throughout, sharp corners, high contrast, monochrome, flat 2D elevation view only, nothing in perspective.

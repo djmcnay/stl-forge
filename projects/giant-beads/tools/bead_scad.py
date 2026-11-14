@@ -30,6 +30,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import grille_mesh                               # noqa: E402
 import viewdata                                  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(
@@ -40,10 +41,14 @@ TEMPLATES = os.path.join(PROJECT, "templates")
 DEFAULT_VIEW = "rear"
 ARC_STEP_DEG = 7.5          # corner sampling for rounded rectangles
 OUTLINE_TOL_MM = 0.2        # see simplify(): removes the pixel-trace wobble
-TREAD_TOP_PX = 1132         # the chassis line: below it the profile is the two
-                            # road wheels, which sit behind the rear
+SMOOTH_PASSES = 3           # default wobble-smoothing passes; a view may ask
+                            # for fewer when its corners are sharp
+TREAD_TOP_PX = 1132         # default chassis line for views that do not set
+                            # one: below it the profile is the road wheels
 TREAD_SPLIT_MM = 0.3        # the clip must clear the chassis line itself, or a
                             # sliver of the middle band comes with it
+TREAD_RESAMPLE_MM = 0.25    # see resample(): the wheel crown is an offset of
+                            # the loop, and a coarse loop offsets into stripes
 
 # ---- clearance from the outline ----------------------------------------
 # The template rounds the face edge with `fillet_radius`, which pulls the flat
@@ -201,6 +206,21 @@ def smooth_gentle(pts, keep=0.45, passes=3):
     return [[round(p[0], 3), round(p[1], 3)] for p in out]
 
 
+def span_transform(pts, width):
+    """The scale-and-recentre that puts an outline at exactly the family width."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    span = max(xs) - min(xs)
+    k = width / span if span else 1.0
+    return k, (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+
+
+def apply_span(pts, t):
+    k, cx, cy = t
+    return [[round((p[0] - cx) * k + cx, 3), round((p[1] - cy) * k + cy, 3)]
+            for p in pts]
+
+
 def normalise_span(pts, width):
     """Scale the cleaned outline back to exactly the family width.
 
@@ -209,14 +229,28 @@ def normalise_span(pts, width):
     about its own centre afterwards.  Both axes take the same factor, so the
     shape is unchanged - only its size.
     """
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    span = max(xs) - min(xs)
-    cx = (max(xs) + min(xs)) / 2
-    cy = (max(ys) + min(ys)) / 2
-    k = width / span if span else 1.0
-    return [[round((p[0] - cx) * k + cx, 3), round((p[1] - cy) * k + cy, 3)]
-            for p in pts]
+    return apply_span(pts, span_transform(pts, width))
+
+
+def resample(pts, step):
+    """Insert points so no edge is longer than `step`.
+
+    The tyre crown is built by offsetting the footprint inwards, and OpenSCAD's
+    offset keeps a polygon's own vertices: on a coarse ring the offset collapses
+    into a few long facets, which reads as vertical stripes down the wheel.  A
+    finer ring keeps the surface smooth.  Collinear points do not change the
+    shape.
+    """
+    out = []
+    n = len(pts)
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % n]
+        span = math.hypot(b[0] - a[0], b[1] - a[1])
+        k = max(1, int(math.ceil(span / step)))
+        for j in range(k):
+            t = j / k
+            out.append([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+    return out
 
 
 def round_rect_loop(frame, box, radius):
@@ -337,13 +371,33 @@ def nudge_box(box, ring, clearance):
     return [x0, y0, x1, y1], moved
 
 
-def collect(doc, frame):
+def collect(doc, frame, tread_top_px=None, smooth_passes=None):
     """Sort the sketch parts into the arrays the SCAD template consumes."""
-    sil = frame.ring(doc["silhouette"][:-1])
-    sil = simplify(simplify(smooth_gentle(sil), OUTLINE_TOL_MM), OUTLINE_TOL_MM)
-    sil = normalise_span(sil, frame.width_mm)
-    tread_y = round(frame.xy(0, TREAD_TOP_PX)[1] - TREAD_SPLIT_MM, 3)
-    tread = clip_below(sil, tread_y)
+    tread_top_px = TREAD_TOP_PX if tread_top_px is None else tread_top_px
+    smooth_passes = SMOOTH_PASSES if smooth_passes is None else smooth_passes
+    def cleaned(pts):
+        return simplify(simplify(smooth_gentle(pts, passes=smooth_passes),
+                                 OUTLINE_TOL_MM), OUTLINE_TOL_MM)
+
+    sil = cleaned(frame.ring(doc["silhouette"][:-1]))
+    tread_y = round(frame.xy(0, tread_top_px)[1] - TREAD_SPLIT_MM, 3)
+    # A view whose trace draws the road wheels as separate loops declares them;
+    # otherwise they are the part of the profile below the chassis line.
+    # The wheels are only simplified, never smoothed: the gentler pass pulls
+    # their tops down by a third of a millimetre, which is enough to leave them
+    # touching the body along a line instead of overlapping it.
+    loops = [resample(simplify(simplify(frame.ring(loop[:-1]),
+                                        OUTLINE_TOL_MM), OUTLINE_TOL_MM),
+                      TREAD_RESAMPLE_MM)
+             for loop in doc.get("tread_loops") or []]
+    # The family width is the width of the whole car, so the scale comes from
+    # everything that makes up the profile - not from the body alone, or a wheel
+    # drawn outside it would overrun the bead.
+    scale = span_transform(sil + [p for loop in loops for p in loop],
+                           frame.width_mm)
+    sil = apply_span(sil, scale)
+    tread = [apply_span(loop, scale) for loop in loops] if loops \
+        else clip_below(sil, tread_y)
     # The wheel is a curved rectangle in the face and a tyre in profile: the
     # template builds each one as a dome, so it needs the centre line, half
     # width and depth below the chassis line of every road wheel.
@@ -356,7 +410,9 @@ def collect(doc, frame):
                       round(tread_y - min(ys), 3)])
     out = dict(silhouette=sil, tread=tread, tread_crown=crown, tread_y=tread_y,
                strokes=[], rings=[], wheel_rings=[], tyre=[], wheel=[],
-               seam=[], lights=[], nudges=[])
+               seam=[], lights=[], nudges=[], raised_bonnet=[], raised_bumper=[],
+               etches_raised=[], badge=None, grille=None, grille_mesh=[],
+               grille_pitch=None, grille_groove=None, lamps=[])
     silhouette = frame.ring(doc["silhouette"][:-1])
 
     for part in doc["parts"]:
@@ -376,12 +432,73 @@ def collect(doc, frame):
                 for i in range(0, len(lines) - 1, 2):
                     a, b = lines[i], lines[i + 1]
                     out["seam"].append(frame.ring([a[0], a[1], b[1], b[0]]))
+        elif kind == "pad":
+            # a raised panel: its footprint is the pad's 2D solid, so it is
+            # emitted as a closed polygon rather than a stroke
+            loop = round_rect_loop(frame, part["box"], part["radius"])
+            key = {"raised_bonnet": "raised_bonnet",
+                   "raised_bumper": "raised_bumper"}.get(level)
+            if key is None:
+                raise SystemExit("%s: pad on unknown level %s" % (pid, level))
+            out[key].append(loop)
+            # measured against the outline the body is actually built from, not
+            # the raw trace: the clean-up moves the profile by up to a
+            # millimetre at a corner, and the pad's foot must clear the face as
+            # it will be, not as it was drawn
+            clear = min(edge_distance(p, sil) for p in loop)
+            if clear < FILLET_MM:
+                raise SystemExit(
+                    "%s: pad reaches within %.2f mm of the outline - the face "
+                    "fillet is %g mm, so it would overhang the shoulder"
+                    % (pid, clear, FILLET_MM))
+            out["nudges"].append("%s clears the outline by %.2f mm"
+                                 % (pid, clear))
+        elif kind == "grille":
+            box_mm = frame.box_mm(part["box"])
+            radius = frame.r(part["radius"])
+            pitch = round(part["pitch_mm"], 3)
+            groove = round(part["groove_mm"], 3)
+            margin = round(part["margin_mm"], 3)
+            out["grille"] = [box_mm[0], box_mm[1], box_mm[2], box_mm[3], radius]
+            out["grille_pitch"] = pitch
+            out["grille_mesh"] = grille_mesh.segments(box_mm, radius, pitch,
+                                                      margin)
+            if groove >= pitch:
+                raise SystemExit("grille groove %g is not narrower than the "
+                                 "pitch %g" % (groove, pitch))
+            out["grille_groove"] = groove
+            out["nudges"].append("grille mesh: %d grooves at %g mm pitch, "
+                                 "%g mm groove" % (len(out["grille_mesh"]),
+                                                   pitch, groove))
+        elif kind == "ellipse":
+            c = frame.xy(*part["c"])
+            out["badge"] = [c[0], c[1], frame.r(part["rx"]),
+                            frame.r(part["ry"])]
+        elif kind == "lamps":
+            for l in part["lamps"]:
+                c = frame.xy(*l["c"])
+                r = frame.r(l["r"])
+                ring = frame.r(l["ring"]) if l["ring"] else 0.0
+                c, moved, ok = nudge_inside(c, max(r, ring) + PAD_COVE_MM,
+                                            silhouette, FILLET_MM)
+                if not ok:
+                    raise SystemExit("lamp at %.1f,%.1f cannot clear the face "
+                                     "fillet - shrink it or move it by hand"
+                                     % (c[0], c[1]))
+                out["lamps"].append([c[0], c[1], r, ring])
+                if moved > 0.01:
+                    out["nudges"].append("lamp at %+.0f,%+.0f moved %.2f mm"
+                                         % (l["c"][0], l["c"][1], moved))
         elif kind == "round_rect":
             # the clearance pass works in millimetres, like the outline
             box_mm, moved = nudge_box(frame.box_mm(part["box"]), silhouette,
                                       FILLET_MM + FACE_MARGIN_MM)
             box = frame.box_px(box_mm) if abs(moved) > 0.01 else part["box"]
-            out["strokes"].append(round_rect_loop(frame, box, part["radius"]))
+            loop = round_rect_loop(frame, box, part["radius"])
+            if level == "etch_raised":
+                out["etches_raised"].append(loop)
+            else:
+                out["strokes"].append(loop)
             if abs(moved) > 0.01:
                 out["nudges"].append("%s moved %+.2f mm" % (pid, moved))
         elif kind == "ring_array":
@@ -514,6 +631,47 @@ def text_of(doc, frame, data, view_name):
                             comment="round lamps: centre and radius"))
     chunks.append("")
 
+    # ---- the front-only arrays ----------------------------------------
+    # Emitted only when a view actually has them, so the rear's data file stays
+    # byte for byte what it was.
+    if data["raised_bonnet"]:
+        chunks.append(emit_list("RAISED_BONNET", data["raised_bonnet"],
+                                comment="bonnet pad: one closed polygon"))
+        chunks.append("")
+    if data["raised_bumper"]:
+        chunks.append(emit_list("RAISED_BUMPER", data["raised_bumper"],
+                                comment="bumper pad: one closed polygon"))
+        chunks.append("")
+    if data["etches_raised"]:
+        chunks.append(emit_list("ETCH_ON_RAISED", data["etches_raised"],
+                                comment="etched on the raised level, not the "
+                                        "face: one closed loop each"))
+        chunks.append("")
+    if data["badge"]:
+        chunks.append("BADGE = [%s];   // ellipse on the grille floor: "
+                      "cx, cy, rx, ry"
+                      % ", ".join(fmt(v) for v in data["badge"]))
+        chunks.append("")
+    if data["grille"]:
+        chunks.append("GRILLE = [%s];   // x0, y0, x1, y1, corner radius"
+                      % ", ".join(fmt(v) for v in data["grille"]))
+        chunks.append("")
+        chunks.append("GRILLE_PITCH = %s;   // groove spacing"
+                      % fmt(data["grille_pitch"]))
+        chunks.append("GRILLE_GROOVE = %s;  // groove width"
+                      % fmt(data["grille_groove"]))
+        chunks.append("")
+        chunks.append(emit_list(
+            "GRILLE_MESH", data["grille_mesh"],
+            comment="the criss-cross mesh, clipped to the grille: one groove "
+                    "per line, already inside the rim's land"))
+        chunks.append("")
+    if data["lamps"]:
+        chunks.append(emit_list(
+            "LAMPS", data["lamps"],
+            comment="lamps: centre, lens radius, bezel ring radius (0 = none)"))
+        chunks.append("")
+
     return "\n".join(chunks)
 
 
@@ -535,7 +693,8 @@ def render_text(view_name=DEFAULT_VIEW):
     view = viewdata.load(view_name)
     doc = json.load(open(viewdata.out_paths(view)["sketch_json"]))
     frame = Frame(doc)
-    data = collect(doc, frame)
+    data = collect(doc, frame, getattr(view, "TREAD_TOP_PX", None),
+                    getattr(view, "SMOOTH_PASSES", None))
     return text_of(doc, frame, data, view.STEM), frame, data, doc
 
 
@@ -544,7 +703,8 @@ def generate(view_name=DEFAULT_VIEW):
     paths = viewdata.out_paths(view)
     doc = json.load(open(paths["sketch_json"]))
     frame = Frame(doc)
-    data = collect(doc, frame)
+    data = collect(doc, frame, getattr(view, "TREAD_TOP_PX", None),
+                    getattr(view, "SMOOTH_PASSES", None))
     out_path = data_path(view_name)
     changed = write_scad(doc, frame, data, out_path, view.STEM)
     return dict(path=out_path, changed=changed, frame=frame, data=data,
@@ -564,14 +724,26 @@ def report(res, view_name=DEFAULT_VIEW):
         print("  road wheels crowned across the tread: %d (half width %s mm)"
               % (len(res["data"]["tread_crown"]),
                  ", ".join("%.2f" % c[1] for c in res["data"]["tread_crown"])))
+    for loop in res["data"]["tread"]:
+        print("    wheel loop %d points after the %.2f mm resample"
+              % (len(loop), TREAD_RESAMPLE_MM))
     for note in res["data"]["nudges"]:
         print("  cleared to fit the face fillet: " + note)
     for key, label in (("strokes", "etched polylines"),
                        ("rings", "etched rings"),
                        ("wheel_rings", "rings on the steel wheel"),
                        ("tyre", "tyre pads"), ("wheel", "wheel pads"),
-                       ("seam", "seam pads"), ("lights", "lamps")):
-        print("  %-24s %d" % (label, len(d[key])))
+                       ("seam", "seam pads"), ("lights", "lamps"),
+                       ("raised_bonnet", "bonnet pads"),
+                       ("raised_bumper", "bumper pads"),
+                       ("etches_raised", "etches on a raised level"),
+                       ("lamps", "lamps (front)"),
+                       ("grille_mesh", "grille grooves")):
+        if d.get(key):
+            print("  %-24s %d" % (label, len(d[key])))
+    if d.get("badge"):
+        print("  %-24s %.1f x %.1f mm" % ("badge ellipse",
+                                          2 * d["badge"][2], 2 * d["badge"][3]))
 
 
 def main():
@@ -585,8 +757,10 @@ def main():
         view = viewdata.load(args.view)
         doc = json.load(open(viewdata.out_paths(view)["sketch_json"]))
         frame = Frame(doc)
+        data = collect(doc, frame, getattr(view, "TREAD_TOP_PX", None),
+                    getattr(view, "SMOOTH_PASSES", None))
         report(dict(path="(not written)", changed=False, frame=frame,
-                    data=collect(doc, frame), doc=doc), args.view)
+                    data=data, doc=doc), args.view)
         return
     report(generate(args.view), args.view)
 

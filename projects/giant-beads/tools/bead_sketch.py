@@ -32,6 +32,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import grille_mesh                          # noqa: E402
 import part_map as pm                       # noqa: E402
 import viewdata                             # noqa: E402
 from levels import LEVEL_COLOUR, LEVEL_HEAD, LEVEL_ORDER, STROKE   # noqa: E402
@@ -50,6 +51,7 @@ DEFAULT_VIEW = "rear"
 VIEW = None
 MM_PER_PX = None
 OUT_PNG = OUT_JSON = OUT_OVERLAY = None
+TREAD = []                 # the road-wheel loops, for the sheets
 
 
 def use_view(name):
@@ -60,6 +62,10 @@ def use_view(name):
     outs = viewdata.out_paths(VIEW)
     OUT_PNG, OUT_JSON = outs["sketch_png"], outs["sketch_json"]
     OUT_OVERLAY = outs["overlay_png"]
+    # part_map carried the view's probes and its OVERLAY as import-time
+    # defaults, so it has to follow the view too - otherwise a second view
+    # recolours this view's ink with the first view's parts
+    pm.use_view(name)
     # provisional; render() recomputes it from the finished silhouette span
     MM_PER_PX = BEAD_WIDTH_MM / (BODY_RIGHT - BODY_LEFT)
     return VIEW
@@ -113,8 +119,16 @@ def smooth(pts, passes=2, keep=0.45):
 # they enclose nothing on their own.  These wedges fill the area between each
 # arch, the hip line the principal asked to close, and the body flank, so the
 # flare becomes part of the silhouette instead of a dangling line.
-def silhouette_polygon():
-    """Close, fill and re-contour the outline strokes of the trace."""
+def _outline_contours(tread_px=None):
+    """The silhouette mask as contours, largest first.
+
+    A view that declares `TREAD_TOP_PX` has its road wheels drawn below the
+    chassis line, so the mask is cut there: the body's contour ends on that line
+    and each wheel comes back as a loop of its own.  Without that the mask's own
+    closing welds the wheels to the bumper and the profile has no bottom edge to
+    cut.  Views that draw the wheels inside the outline (the rear) pass nothing
+    and are untouched.
+    """
     from PIL import Image as _Image
     ink, label, _ = pm.assign()
     ids = [i for i, p in enumerate(pm.PARTS) if p["role"] == "silhouette"]
@@ -124,15 +138,57 @@ def silhouette_polygon():
     for poly in FLARE_WEDGES:
         wd.polygon([tuple(pt) for pt in poly], fill=255)
     sil = sil[:ART_H, :ART_W] | (np.asarray(wedges) > 0)
-    filled = ndimage.binary_fill_holes(ndimage.binary_closing(sil, disc(9)))
-    body = ndimage.binary_erosion(filled, disc(3))
-    polys = sorted(contours(body), key=len, reverse=True)
-    pts = rdp(polys[0], 1.2)
+    # Close first, then fill: the outline has small gaps that only the closing
+    # bridges.  It also welds the bumper to the tyres, which turns the void
+    # under the car into an enclosed hole that the fill then makes solid - so
+    # the body's mask is cut at the chassis line, where all of that sits.  The
+    # wheels are taken from the other order, because each tyre is a closed loop
+    # of its own and the void never joins them there.
+    body_fill = ndimage.binary_fill_holes(ndimage.binary_closing(sil, disc(9)))
+    tread_fill = ndimage.binary_closing(ndimage.binary_fill_holes(sil), disc(9))
+    if tread_px is None:
+        return sorted(contours(ndimage.binary_erosion(body_fill, disc(3))),
+                      key=len, reverse=True), []
+    body = ndimage.binary_erosion(body_fill, disc(3))
+    tread = ndimage.binary_erosion(tread_fill, disc(3))
+    rows = np.arange(body.shape[0])[:, None]
+    body = body & (rows <= tread_px)
+    tread = tread & (rows > tread_px)
+    return (sorted(contours(body), key=len, reverse=True),
+            sorted(contours(tread), key=len, reverse=True))
+
+
+def _clean_outline(poly):
+    pts = rdp(poly, 1.2)
     pts = drop_spikes(pts)
     pts = smooth(pts, passes=1, keep=0.35)
     pts = rdp(pts, 0.8)
     pts = drop_spikes(pts, min_len=9.0, min_angle=50.0)
     return [[round(float(x), 1), round(float(y), 1)] for x, y in pts]
+
+
+def tread_top_px():
+    """The chassis line, for views that declare one."""
+    return getattr(VIEW, "TREAD_TOP_PX", None)
+
+
+def silhouette_polygon():
+    """Close, fill and re-contour the outline strokes of the trace."""
+    return _clean_outline(_outline_contours(tread_top_px())[0][0])
+
+
+def tread_polygons(min_points=400):
+    """The road wheels, when the trace draws them below the chassis line.
+
+    On the rear the outline runs around the wheels, so `bead_scad.clip_below`
+    finds them inside the silhouette.  The front's trace draws the two tyres as
+    separate closed shapes below the bumper, so they come back here as their own
+    loops and the view declares the line they hang from.
+    """
+    body, treads = _outline_contours(tread_top_px())
+    if treads:
+        return [_clean_outline(p) for p in treads if len(p) >= min_points]
+    return [_clean_outline(p) for p in body[1:] if len(p) >= min_points]
 
 
 # ---- the clean part model ---------------------------------------------
@@ -181,6 +237,26 @@ def _draw_geometry(c, part, sil, colour, w):
     elif kind == "round_rect":
         c.path(round_rect_points(part["box"], part["radius"]), colour, w,
                closed=True)
+    elif kind == "pad":
+        c.path(round_rect_points(part["box"], part["radius"]), colour, w,
+               closed=True)
+    elif kind == "tread":
+        for loop in TREAD:
+            c.path(loop, colour, w, closed=True)
+    elif kind == "grille":
+        c.path(round_rect_points(part["box"], part["radius"]), colour, w,
+               closed=True)
+        for seg in grille_mesh.segments(part["box"], part["radius"],
+                                        part["pitch_mm"] / MM_PER_PX,
+                                        part["margin_mm"] / MM_PER_PX):
+            c.path(seg, colour, w * 0.85)
+    elif kind == "ellipse":
+        c.ellipse(part["c"], part["rx"], part["ry"], colour, w)
+    elif kind == "lamps":
+        for l in part["lamps"]:
+            if l["ring"]:
+                c.circle(l["c"], l["ring"], colour, w)
+            c.circle(l["c"], l["r"], colour, w)
     elif kind == "circle":
         c.circle(part["c"], part["r"], colour, w)
     elif kind == "circles":
@@ -198,6 +274,12 @@ def _draw_geometry(c, part, sil, colour, w):
 
 def fit_report(parts, sil):
     """How close is the clean sketch to the trace ink it came from?"""
+    global MM_PER_PX, TREAD
+    if not TREAD and len(parts) and any(p["kind"] == "tread" for p in parts):
+        TREAD = tread_polygons()
+    if MM_PER_PX is None:
+        span = max(p[0] for p in sil) - min(p[0] for p in sil)
+        MM_PER_PX = BEAD_WIDTH_MM / span
     ink = pm.reference_mask()[:ART_H, :ART_W]
     dist = ndimage.distance_transform_edt(~ink)
     c = pm.Canvas(ART_W, ART_H, ss=1)
@@ -244,8 +326,11 @@ def render(out_png=None, out_json=None, out_overlay=None):
     out_png = out_png or OUT_PNG
     out_json = out_json or OUT_JSON
     out_overlay = out_overlay or OUT_OVERLAY
+    global TREAD
     parts = build_parts()
     sil = silhouette_polygon()
+    tread = tread_polygons()
+    TREAD = tread
     span = max(p[0] for p in sil) - min(p[0] for p in sil)
     MM_PER_PX = BEAD_WIDTH_MM / span
     width = MARGIN + ART_W + MARGIN + KEY_W + MARGIN
@@ -291,6 +376,7 @@ def render(out_png=None, out_json=None, out_overlay=None):
             mm_per_px=round(MM_PER_PX, 5),
             body_centre_x=CX,
             silhouette=sil,
+            tread_loops=tread,
             parts=[dict(id=p["id"], name=p["name"], level=p["level"],
                         colour=LEVEL_COLOUR[p["level"]],
                         **{k: v for k, v in p.items()
