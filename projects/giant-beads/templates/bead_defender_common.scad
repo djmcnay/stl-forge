@@ -1,5 +1,20 @@
-// Shared 2D etch helpers for the Defender bead pair.
+// Shared 2D etch and body helpers for the Defender bead pair.
 // All coordinates are in the bead face plane; etch grooves are shallow.
+use <bead_common.scad>
+
+module defender_filleted_body(height, fillet_radius, n_fillet = 128) {
+    bead_extrude_filleted(
+        height = height,
+        fillet_radius = fillet_radius,
+        n_fillet = n_fillet,
+        slice_overlap = 0.005
+    ) children();
+}
+
+module defender_plain_bore(height, R_throat, hole_len) {
+    translate([0, 0, height / 2])
+        bead_string_hole_plain(R_throat = R_throat, hole_len = hole_len);
+}
 
 module etch_line(p0, p1, w = 0.8) {
     hull() {

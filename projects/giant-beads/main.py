@@ -70,20 +70,10 @@ PART_JOBS = {
 
 # --- spec parsing and normalisation (pure, unit-tested) -------------------
 
-def normalise_word(raw: str) -> str:
-    """Uppercase ASCII letters only, in order ('C A M I L A' -> 'CAMILA')."""
-    return "".join(c for c in (raw or "").upper() if "A" <= c <= "Z")
-
-
-def dedupe_letters(word: str):
-    """Unique letters, order preserved ('CAMILA' -> C,A,M,I,L)."""
-    seen = set()
-    out = []
-    for c in word:
-        if c not in seen:
-            seen.add(c)
-            out.append(c)
-    return out
+normalise_word = forge.normalise_word
+dedupe_letters = forge.dedupe_letters
+validate_binary_stl = forge.validate_binary_stl
+_run_openscad = forge.run_openscad
 
 
 def parse_parts(raw) -> list:
@@ -197,30 +187,6 @@ def explicit_letters(raw) -> tuple:
 
 def part_stl_name(part: str) -> str:
     return f"bead_{part}.stl"
-
-
-# --- STL validation rule --------------------------------------------------
-
-def validate_binary_stl(path: Path):
-    """Precise error message for an invalid/missing artefact, else None.
-
-    Rule: file exists, is binary STL (an 80-byte header, not an ASCII
-    "solid <name>" / "facet normal" document), carries a facet count n at
-    offset 80 (>0) and is exactly 84 + 50*n bytes.
-    """
-    if not path.is_file():
-        return f"missing STL {path}"
-    data = path.read_bytes()
-    if len(data) < 84:
-        return f"{path}: too small ({len(data)} bytes) for a binary STL"
-    if b"facet normal" in data[:2048]:
-        return f"{path}: ASCII STL, not a binary STL"
-    (n,) = struct.unpack_from("<I", data, 80)
-    if n <= 0:
-        return f"{path}: facet count at offset 80 is {n}"
-    if len(data) != 84 + 50 * n:
-        return f"{path}: size {len(data)} != 84 + 50*{n} (facet count {n})"
-    return None
 
 
 # --- argv / spec merge ----------------------------------------------------
@@ -338,28 +304,14 @@ def parse_args(argv=None):
 
 # --- rendering ------------------------------------------------------------
 
-def _run_openscad(args, label):
-    proc = subprocess.run(["openscad"] + args, capture_output=True, text=True)
-    if proc.returncode != 0:
-        print(f"[FAIL] {label}: openscad exited {proc.returncode}",
-              file=sys.stderr)
-        print(f"  cmd: openscad {' '.join(args)}", file=sys.stderr)
-        if proc.stdout:
-            print(f"  --- stdout ---\n{proc.stdout}", file=sys.stderr)
-        if proc.stderr:
-            print(f"  --- stderr ---\n{proc.stderr}", file=sys.stderr)
-    return proc
-
-
 def render_letters_letters(word, letters, base_params, width, out_dir,
                            gap, preview_dir, want_previews):
     """Render one bead per unique letter and merge into a row-layout STL.
 
-    Mirrors the historical forge.py --word pipeline exactly (same layout
-    formula, same binary-concat merge), so facet counts are unchanged.
+    Delegates row-layout calculation, binary concatenation, and runtime
+    self-assertions to the shared utilities/forge.py helpers.
     Returns a list of failure strings (empty = ok).
     """
-    labels = []
     n = len(letters)
     template_path = forge.resolve_template(
         base_params.get("template", "bead.scad"))
@@ -380,11 +332,9 @@ def render_letters_letters(word, letters, base_params, width, out_dir,
                 "letter_bottom": letter,
                 "width": width,
             })
-            label = f"letters:{letter} stl"
-            labels.append(label)
             proc = _run_openscad(
                 ["--export-format=binstl", "-o", str(src), str(template_path)]
-                + d, label)
+                + d, f"letters:{letter} stl")
             if proc.returncode != 0:
                 return [f"letters:{letter}: STL render failed"]
             if not src.is_file():
@@ -401,92 +351,19 @@ def render_letters_letters(word, letters, base_params, width, out_dir,
             src_paths.append(src)
             src_facets.append(facets)
 
-        # Layout: row along +X centred on x=0 (clear `gap` between bboxes).
-        centres = []
-        spans = []
-        for src in src_paths:
-            _, xmin, xmax, _, _ = forge._binary_stl_stats(src)
-            centres.append((xmin + xmax) / 2.0)
-            spans.append(xmax - xmin)
-        bead_width = max(spans)
-        pitch = bead_width + gap
-        dxs = [i * pitch - (n - 1) * pitch / 2.0 - centres[i]
-               for i in range(n)]
+        bead_width, pitch = forge.merge_row_stls(
+            src_paths, src_facets, merged_path, gap,
+            header_prefix=b"solid giant-beads row-layout (bin)",
+        )
 
-        # Merge by direct binary concatenation with x-offset only; the
-        # 80-byte header stays a valid binary-STL header (facet count
-        # lives at offset 80, size rule 84 + 50*n).
-        header = b"solid giant-beads row-layout (bin)"
-        header = header + b"\0" * (80 - len(header))
-        total = int(sum(src_facets))
-        with open(merged_path, "wb") as out:
-            out.write(header)
-            out.write(struct.pack("<I", total))
-            for src, dx in zip(src_paths, dxs):
-                data = src.read_bytes()
-                (sn,) = struct.unpack_from("<I", data, 80)
-                for j in range(sn):
-                    off = 84 + j * 50
-                    rec = bytearray(data[off:off + 50])
-                    for b_off in (0, 12, 24, 36):
-                        (xf,) = struct.unpack_from("<f", rec, b_off)
-                        struct.pack_into("<f", rec, b_off, xf + dx)
-                    out.write(rec)
-
-    # Self-assertions straight off the binary at runtime.
-    failures = []
-
-    def _assert(cond, msg):
-        if not cond:
-            print(f"[letters] assert FAIL {msg}", file=sys.stderr)
-            failures.append(f"letters: merged STL failed self-check: {msg}")
-            return
-        print(f"[letters] assert {msg} ok")
-
-    try:
-        (merged_n,) = struct.unpack_from("<I",
-                                         merged_path.read_bytes(), 80)
-        msize = merged_path.stat().st_size
-        _, mxmin, mxmax, mzmin, _ = forge._binary_stl_stats(merged_path)
-    except Exception as e:  # noqa: BLE001
-        return [f"letters: merged STL unreadable: {e}"]
-    src_sum = int(sum(src_facets))
-    _assert(merged_n == src_sum,
-            f"merged facets {merged_n} == sum(source facets) {src_sum}")
-    _assert(msize == 84 + 50 * merged_n,
-            f"file size {msize} == 84 + 50*{merged_n}")
-    merged_span = mxmax - mxmin
-    expected_span = (n - 1) * pitch + bead_width if n else 0.0
-    _assert(abs(merged_span - expected_span) < 1e-4,
-            f"merged x-span {merged_span:.4f} == (n-1)*pitch+bead_width"
-            f" {expected_span:.4f}")
-    _assert(abs((mxmin + mxmax) / 2.0) < 1e-4,
-            f"merged x-centre {(mxmin + mxmax) / 2.0:.6f} symmetric about 0")
-    _assert(abs(mzmin - 0.0) < 1e-5,
-            f"merged min z {mzmin:.6f} == 0")
+    failures, merged_n, _ = forge.verify_merged_row_stl(
+        merged_path, src_facets, n, pitch, bead_width, tag="letters",
+    )
 
     if want_previews:
-        import_line = 'import("%s");\n' % str(
-            merged_path.resolve()).replace("\\", "/").replace('"', '\\"')
-        preview_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="giant-beads-prev-") as tmp:
-            scad_path = Path(tmp) / f"beads_{word}.scad"
-            scad_path.write_text(import_line, encoding="utf-8")
-            for view in ("iso", "front"):
-                png = preview_dir / f"beads_{word}_{view}.png"
-                labels.append(f"letters preview {view}")
-                proc = _run_openscad(
-                    ["-o", str(png), "--imgsize=640,480", "--autocenter",
-                     "--viewall", "--camera", forge.CAMERAS[view],
-                     str(scad_path)],
-                    f"letters preview {view}")
-                if proc.returncode != 0:
-                    failures.append(f"letters: preview {view} render failed")
-                elif not png.is_file():
-                    failures.append(f"letters: missing preview {png}")
-                elif png.stat().st_size <= forge.PNG_MIN_BYTES:
-                    failures.append(
-                        f"letters: preview {view} too small")
+        failures += forge.render_word_previews(
+            merged_path, word, preview_dir, tag="letters",
+        )
 
     print(f"LETTERS {word} unique {' '.join(letters)} -> {merged_path}"
           f" facets {merged_n}")

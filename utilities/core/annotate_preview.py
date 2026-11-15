@@ -92,12 +92,14 @@ def main():
                         max_y = yy
         if max_x < 0:
             sys.exit("FAIL: no object (background detection broke)")
-        ppm = (max_x - min_x) / a.circle_mm
+        ppm = (max_x - min_x) / (
+            a.span_mm if a.span_mm is not None else a.circle_mm
+        )
         w_mm = (max_x - min_x) / ppm
         h_mm = (max_y - min_y) / ppm
         cx = (min_x + max_x) / 2.0
         cy = (min_y + max_y) / 2.0
-        radius = 60.0 * ppm
+        radius = (a.circle_mm / 2.0) * ppm
         draw = ImageDraw.Draw(im)
         draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius],
                      outline=(0, 160, 255), width=3)

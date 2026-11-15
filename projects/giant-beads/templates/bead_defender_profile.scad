@@ -7,7 +7,7 @@
     shallow etch grooves on both flat faces.
 
     width        vehicle length (mm)
-    height       bead thickness (30 mm)
+    height       bead thickness = width / 2 (60 mm at defaults)
     fillet_radius  edge fillet (mm), deliberately gentle
     detail_relief  scales etch depth
 */
@@ -118,33 +118,17 @@ module etch_2d() {
 
 // ---- filleted body ------------------------------------------------------
 n_fillet = 128;
-fillet_u = [for (i = [0 : n_fillet])
-                c - c * cos(-90 + 90 * i / n_fillet)];
-fillet_z = [for (i = [0 : n_fillet])
-                c + c * sin(-90 + 90 * i / n_fillet)];
 
 module body_solid() {
-    union() {
-        for (i = [0 : n_fillet - 1])
-            translate([0, 0, fillet_z[i]])
-                linear_extrude(height = fillet_z[i + 1] - fillet_z[i] + 0.005)
-                    offset(r = -fillet_u[i]) outer_2d();
-        if (H - 2 * c > 0.001)
-            translate([0, 0, c])
-                linear_extrude(height = H - 2 * c) outer_2d();
-        for (k = [0 : n_fillet - 1])
-            translate([0, 0, H - fillet_z[k + 1]])
-                linear_extrude(height = fillet_z[k + 1] - fillet_z[k] + 0.005)
-                    offset(r = -fillet_u[k]) outer_2d();
-    }
+    defender_filleted_body(height = H, fillet_radius = c, n_fillet = n_fillet)
+        outer_2d();
 }
 
 module bead() {
     difference() {
         body_solid();
-        translate([0, 0, H / 2])
-            rotate([0, 90, 0])
-                cylinder(h = width + 2 * extra, r = R_throat, center = true);
+        defender_plain_bore(height = H, R_throat = R_throat,
+                            hole_len = width / 2 + extra);
         translate([0, 0, H - etch_depth])
             linear_extrude(height = etch_depth + 0.5) etch_2d();
         translate([0, 0, -0.5])

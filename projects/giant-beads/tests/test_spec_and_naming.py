@@ -17,11 +17,20 @@ TEMPLATE_DEFAULTS = {
     "bead_defender_profile_scad": "bead_defender_profile.scad",
     "bead_defender_rear_scad": "bead_defender_rear.scad",
     "bead_defender_rear_v2_scad": "bead_defender_rear_v2.scad",
+    "bead_defender_front_v2_scad": "bead_defender_front_v2.scad",
     "bead_heart_scad": "bead_heart.scad",
     "bead_star_scad": "bead_star.scad",
     "bead_flower_scad": "bead_flower.scad",
     "bead_spacer_wide_scad": "bead_spacer_wide.scad",
     "bead_spacer_small_scad": "bead_spacer_small.scad",
+}
+NON_PRIMARY_TEMPLATES = {
+    "bead_common.scad",
+    "bead_defender_common.scad",
+    "bead_defender_rear_data.scad",
+    "bead_defender_front_data.scad",
+    "parametric_heart_reference.scad",
+    "parametric_star_flower.scad",
 }
 
 
@@ -31,6 +40,18 @@ def test_param_defaults_cover_every_owned_template():
     for key, template in TEMPLATE_DEFAULTS.items():
         assert key in PARAM_DEFAULTS, f"param-defaults.json missing {key}"
         assert (PROJECT_DIR / "templates" / template).is_file(), template
+
+
+def test_every_template_on_disk_is_tracked_in_contract():
+    on_disk = {
+        p.name for p in (PROJECT_DIR / "templates").glob("*.scad")
+    }
+    tracked = set(TEMPLATE_DEFAULTS.values()) | NON_PRIMARY_TEMPLATES
+    untracked = sorted(on_disk - tracked)
+    assert not untracked, (
+        f"Unregistered template(s) in templates/: {untracked}; "
+        "add to param-defaults.json and TEMPLATE_DEFAULTS"
+    )
 
 
 def test_param_defaults_have_the_common_family_names():

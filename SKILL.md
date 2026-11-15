@@ -1,7 +1,7 @@
 ---
 name: stl-forge
 description: "Parametric STL generation from code via the OpenSCAD CLI: generic template pipeline plus finished project families."
-version: 0.9.0
+version: 0.10.0
 author: Araminta Milland-Wilde (araminta), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
@@ -19,7 +19,29 @@ parameter block in a `.scad` template, or write named presets into
 project `.3mf` for every multi-part preset (one object, two parts,
 per-part filament slots pre-assigned - no painting in the slicer), plus
 shaded preview PNGs (five inspection angles per part: iso, front, top,
-bottom, hole) for inspection before slicing. Ships box, bead and heart-bead families.
+bottom, hole) for inspection before slicing. Ships box, giant-bead, and card-accessory families.
+
+## Repo Tidiness & Documentation Hygiene (Mandatory)
+
+Every agent working in this repository must enforce the layout and
+documentation contract in `AGENTS.md`:
+
+- **Keep the repo immaculate**: Never commit `*.stl`, `*.3mf`, `*.bak`,
+  `*.log`, `**/.tmp/`, `**/.render-scratch/`, `regr-*/`, or `stl-forge-*/`.
+  Clean up all temporary test renders and scratch directories before finishing
+  a task. Never create nested virtualenvs (e.g. `.trace-venv`) inside
+  `.render-scratch/` or `.tmp/`. Never delete or modify `projects/*/solidcraft/`.
+- **Keep documentation in lockstep with code ("Code + Docs Ship Together")**:
+  Treat every sentence in `README.md`, `AGENTS.md`, `SKILL.md`,
+  `utilities/README.md`, and `projects/*/README.md` as part of your change's
+  blast radius. Any template parameter or default change **must** update
+  `param-defaults.json`, `presets.json` (if affected), the project's
+  `README.md`, and `SKILL.md` in the **same commit**. Adding a new `.scad`
+  template requires registering it in `param-defaults.json` and
+  `tests/test_spec_and_naming.py` (`TEMPLATE_DEFAULTS`).
+- **Learnings go in `vault/`**: Investigation notes and findings belong only in
+  `vault/YYYYMMDD_topic.md` with YAML frontmatter (`title`, `date`, `tags`) —
+  never scattered at the repo root or inside a project directory.
 
 Scope: simple parametric parts. OpenSCAD is a CSG/parametric language, not a
 free-form modeller - organic shapes belong in a mesh editor or a browser-based
@@ -60,25 +82,41 @@ designs interactively in the generation app and states parameters as
 literal dial sentences; transcribe them faithfully and never silently add
 entanglements (a second fillet, a dome) he has not mentioned.
 
-Completed one-command projects live under `projects/` - currently
-`projects/giant-beads/`: a self-contained builder (`main.py`), its own
-`presets.json`, `templates/` (bead, bead_bear, bead_defender_rear,
-bead_defender_rear_v2, bead_defender_front_v2, bead_defender_profile,
-bead_heart, bead_star, bead_flower, sharing the
-common mouth module `bead_common.scad`) and an input-contract
-test suite. NOTE: the legacy `--parts flower` flag still drives
-bead_star.scad at roundness 20 (the pre-template flower); the REAL flower
-template is `bead_flower.scad` and wiring main.py/presets to it is an
-explicit later step, not a given. It renders a word row plus
-heart/star/flower artefacts in one call:
+Completed one-command projects live under `projects/`:
+
+- **`projects/giant-beads/`**: a self-contained builder (`main.py`), its own
+  `presets.json`, `param-defaults.json`, `app/` (Gradio workbench), `tools/`
+  (trace-to-SCAD pipeline and `stl_check.py`), `templates/` (`bead.scad`,
+  `bead_bear.scad`, `bead_defender_rear.scad`, `bead_defender_rear_v2.scad`,
+  `bead_defender_front_v2.scad`, `bead_defender_profile.scad`,
+  `bead_heart.scad`, `bead_star.scad`, `bead_flower.scad`,
+  `bead_spacer_wide.scad`, `bead_spacer_small.scad`, sharing common geometry
+  primitives in `bead_common.scad` and `bead_defender_common.scad`) and an
+  input-contract + render test suite. NOTE: the legacy `--parts flower` flag
+  still drives `bead_star.scad` at `roundness=20, petal_depth=3` (the
+  pre-template flower); the standalone flower with central stigma is
+  `bead_flower.scad`. It renders a word row plus shape/spacer artefacts in one
+  call:
 
 ```bash
 python3 projects/giant-beads/main.py --width 120 --letters "C A M I L A" --parts heart
 ```
 
-read `projects/giant-beads/README.md` for the full contract. The
-template-direct pipeline below remains the library; a finished project is
-generated from it and owns its parameters afterwards.
+- **`projects/cards/`**: playing-card accessories (`main.py`, `presets.json`,
+  `param-defaults.json`, `card-sizes.json`, SolidCraft model
+  `solidcraft/uno-junior-box.sc`, OpenSCAD replica
+  `templates/uno_junior_box.scad`, and SVG-to-SCAD converter
+  `tools/svg_to_scad.py`). Renders the UNO Junior deck box or any card format
+  in `card-sizes.json`:
+
+```bash
+python3 projects/cards/main.py --save-to /tmp/cards-check --previews
+```
+
+Read `projects/giant-beads/README.md` and `projects/cards/README.md` for each
+project's full contract. The template-direct pipeline below remains the shared
+library; a finished project uses `utilities/forge.py` and owns its parameters
+afterwards.
 
 ## When to Use
 
@@ -258,10 +296,10 @@ non-circular family (heart, star, flower), not just the heart:
   axis well INSIDE that, so compute the real flank instead from that
   family's own vertex function at the current dial settings: the exact x
   where the outline crosses the hole centre line, found by linear
-  interpolation of the consecutive vertex pair straddling it (take a
-  vertex that sits exactly on the axis as the crossing itself; a star with
-  an even point count and a tip on the axis has its flank exactly at the
-  enclosing radius). Set `half = hole_entry_x`. Leave it at width/2 and
+  interpolation of the consecutive vertex pair straddling it via the shared
+  `bead_outline_crossing_x(pts)` function in `templates/bead_common.scad`
+  (and `bead_outline_span_x(pts, half_band_y)` for the bore length across
+  oblique flanks). Set `half = hole_entry_x`. Leave it at width/2 and
   the mouths arrive sharp-lipped, the flare finishing in empty air before
   it reaches material. The flank MOVES as the shape's dials change, so
   recompute per setting rather than pinning one measured number into the
@@ -270,51 +308,56 @@ non-circular family (heart, star, flower), not just the heart:
   width, so the band returns a point up to ~0.55 mm proud of the true
   wall and that error shrinks toward zero only at large widths - not
   scale invariant. MOUTH LINEAGE (approved by the principal, so this is canon,
-  full recipe in projects/giant-beads/README.md "Approved mouth recipe"):
-  bead.scad ships the FILLET-WELL mouth - the shared `bead_string_hole_well`
-  module in bead_common.scad, a straight throat bore + a revolved
-  quarter-round crater, G1 to the bore and the flat wall, dial
-  `r_mouth_max = H/2.25 - r_fillet - R_throat`,
-  `r_mouth = min(0.5*d_throat, r_mouth_max)`. The OpenSCAD pattern is
-  `rotate([0,90,0]) rotate_extrude(angle=360) polygon(...)` with the arc
-  sampled from -90 to 0 degrees (slope 0 at the bore, vertical at the wall,
-  centre at (R_throat + r_mouth, hole_entry_x - r_mouth)), mirrored internally
-  to cut both mouths in one module call. bead_heart.scad, bead_star.scad and bead_flower.scad keep the v2 sphere mouth
-  (bead_string_hole, sunk along the LOCAL wall normal at the interpolated
-  crossing); the well revolve grazes their oblique walls and fins (seen on
-  the star, screenshot 6 Nov 2026). SUNK MEANS INTO THE MATERIAL: bead_common's `scoop_dx = -k *
-  n_out[0]` puts the sphere centre at `hole_entry_x - k`, i.e. INSIDE the
-  wall (x = 55, not 65, for a +x mouth at width 120), so the bowl is deep and
-  runs well inboard of the throat. A re-model that centres the sphere OUTSIDE
-  the wall still meets the wall at exactly R_open, so the rim reads correct
-  while the scoop is far too shallow - check the sign in the module before
-  translating this mouth into another kernel. A bore-axis revolve countersink kisses an oblique wall at one
-  grazing point and wedges a fin into the rim - structurally impossible in
-  the v2 form; port any new family straight to it. The construction is
-  shared CODE, not a shared sentence: all three templates cut their hole
-  through the one subtractive module `templates/bead_common.scad`
-  (`bead_string_hole(hole_entry_x, n_out, R_throat, R_open, k,
-  hole_len)`), forwarding only each family's locally-derived flank
-  values - patch the MODULE when the mouth must change so the fix
-  populates on every bead at once, and never re-copy the geometry into a
-  template.
+  full recipe in `projects/giant-beads/README.md` "Approved mouth recipe"):
+  all mouth cuts live in the shared module `projects/giant-beads/templates/bead_common.scad`:
+  1. **Fillet-well mouth (`bead_string_hole_well`)**: used by `bead.scad`,
+     `bead_defender_rear_v2.scad`, and `bead_defender_front_v2.scad` (where
+     the wall at the bore is perpendicular to the X hole axis). A straight
+     throat bore + a revolved quarter-round crater, G1 tangent to both the
+     bore and the flat wall, dial
+     `r_mouth_max = H/2.25 - r_fillet - R_throat`,
+     `r_mouth = max(0.5, min(0.5*d_throat, r_mouth_max))`. The OpenSCAD
+     pattern is `rotate([0,90,0]) rotate_extrude(angle=360) polygon(...)`
+     with the arc sampled from -90 to 0 degrees (slope 0 at the bore,
+     vertical at the wall, centre at `(R_throat + r_mouth, hole_entry_x - r_mouth)`),
+     mirrored internally to cut both mouths in one module call.
+  2. **Swept rolling-ball mouth (`bead_string_hole_swept_ball`)**: used by
+     `bead_heart.scad` and `bead_star.scad` (where the wall at the mouth is
+     oblique to the X bore axis, so a revolved crater would graze the flank
+     and wedge a fin). Rolls a ball of radius `r_mouth` along the 3D
+     bore-wall intersection curve (`bead_wall_x_at`, `bead_wall_n_at`) and
+     sweeps the 2D tangent corner sliver into a closed `polyhedron` cutter at
+     both entrances (+x and mirrored -x).
+  3. **Plain bore (`bead_string_hole_plain`)**: used by `bead_flower.scad`,
+     `bead_bear.scad`, `bead_defender_profile.scad`, `bead_defender_rear.scad`,
+     and (rotated vertical) `bead_spacer_wide.scad`.
+  *(Historical note on the retired v2 spherical countersink `bead_string_hole`:
+  when translating a sphere countersink into another kernel, remember that
+  SUNK MEANS INTO THE MATERIAL — `scoop_dx = -k * n_out[0]` puts the sphere
+  centre at `hole_entry_x - k` inside the wall; centring it outside still meets
+  the wall at `R_open` so the rim looks right while the scoop is far too
+  shallow.)*
+  The construction is shared CODE in `templates/bead_common.scad`, not a
+  copied block: patch `bead_common.scad` when a mouth or fillet helper must
+  change so the fix populates across every bead at once, and never copy-paste
+  the geometry into an individual template.
 
-  Prove any flank
-  calibration scale
-  invariant the cheap way: render at double the driving dimension and
-  require the echoed entry x to double exactly.
+  Prove any flank calibration scale invariant the cheap way: render at double
+  the driving dimension and require the echoed entry x to double exactly.
 - FACE FILLETS cannot be a revolve once the outline is non-circular. Carry
-  the quarter-arc as erosion z-slices: a uniform `offset(r=-u)` of the outline
-  per slab, 32 slabs, each slab taking its BASE point's inset so the chords
-  stay inscribed and match bead.scad's polyline arcs. `hull()` is not a
-  substitute - it fills any cleft the outline has. bead_heart.scad,
-  bead_star.scad and bead_bear.scad ship these fillets at the shared
-  family default `fillet_radius = width / 12` (10 mm at width 120); when
-  porting a new non-circular family, mirror bead_heart.scad's slab
-  construction verbatim (the `n_fillet`, `fillet_u`, `fillet_z` tables
-  and the bottom/mid/top stack), never invent a fresh arc scheme.
-  bead_bear uses n_fillet=128 because its broad face makes the terraces
-  visible at the heart/star count.
+  the quarter-arc as erosion z-slices via the shared module
+  `bead_extrude_filleted(height, fillet_radius, n_fillet = 32, slice_overlap = 0)`
+  in `templates/bead_common.scad`: a uniform `offset(r=-u)` of the 2D
+  `children()` outline per slab, 32 slabs by default, each slab taking its
+  BASE point's inset so the chords stay inscribed and match `bead.scad`'s
+  polyline arcs. `hull()` is not a substitute - it fills any cleft the
+  outline has. `bead_heart.scad`, `bead_star.scad` and `bead_bear.scad` ship
+  these fillets at the shared family default `fillet_radius = width / 12`
+  (10 mm at width 120); when porting a new non-circular family, call
+  `bead_extrude_filleted(...)` from `bead_common.scad` rather than
+  re-writing the slab loop. `bead_bear.scad` and the first-pass Defender
+  templates pass `n_fillet = 128, slice_overlap = 0.005` because their broad
+  faces make 32-step terraces visible.
 - SLAB COUNT IS A FAMILY DECISION, not a per-template dial: heart and star
   ship the SAME n_fillet (32 - about 0.3 mm steps at a 10 mm radius, which
   shows as fine terraced bands in previews; that banding is the family
@@ -468,9 +511,9 @@ page, not a template browser:
   full-width Download bead button, then a two-column Download family
   action and the description "All STL files as a zip folder." The
   override belongs to that bead and does not leak to its siblings.
-- Family heights are a rule, not a free dial: letter/bear/heart/star
-  `width/2`, doughnut `width/4`, shallot `width`, Defender profile/rear
-  30 mm. Show them, do not
+- Family heights are a rule, not a free dial: letter/bear/heart/star/Defender
+  `width/2` (60 mm at default width 120), doughnut `width/4`, shallot `width`.
+  Show them, do not
   drive a derived `height` control into the templates.
 - No Render button: every change renders live. Sliders use `.change`
   with `always_last` so number-box entry works; text fields apply on
@@ -530,7 +573,8 @@ disk) live in the `coding-agent-dispatch` skill; what is specific here:
 1. Stage the brief inside THIS skill directory and read it back before
 dispatching - a brief left in a scratch dir elsewhere is invisible to the
    agent, which will correctly refuse to invent the work. Fence the
-   dispatch to the exact files (the template, `presets.json`, `USAGE.md`)
+   dispatch to the exact files (the template, `presets.json`,
+   `param-defaults.json`, `README.md`, `SKILL.md`)
    and have it delete the brief on completion. Completion criterion: the
    agent reports which files it touched. ARM THE DISPATCH AS A TRACKED
    BACKGROUND PROCESS (`terminal(background=true, notify=true)` with the
@@ -553,10 +597,11 @@ dispatching - a brief left in a scratch dir elsewhere is invisible to the
 3. Probe dimensions and manifoldness per the Verification section, then
    re-render the affected presets into the designated project folder and
    vision-check the previews before reporting anything.
-4. Treat every SKILL/USAGE sentence that describes current behavior as
+4. Treat every `README.md`, `AGENTS.md`, `SKILL.md`, and project `README.md`
+   sentence that describes current behavior as
    part of the change's blast radius: a doc line denying a mechanism
    becomes false the moment the dispatch adds that mechanism. Rewrite such
-   lines in the SAME brief, then re-read both docs against the new source
+   lines in the SAME brief, then re-read the docs against the new source
    before committing.
 5. The clone is shared with other working sessions: stage only this
    skill's paths, leave sibling strays unstaged, push in the same turn.

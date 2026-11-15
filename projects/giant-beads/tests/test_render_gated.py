@@ -75,6 +75,9 @@ def test_letters_merge_at_60mm(tmp_path):
     # row could not have collapsed the 10 mm gap away.
     _, xmin, xmax, _, _ = forge._binary_stl_stats(merged)
     assert (xmax - xmin) > 120
+    # Verify triangle normals were not corrupted by the X-offset shift
+    nx, ny, nz = struct.unpack_from("<3f", data, 84)
+    assert abs((nx * nx + ny * ny + nz * nz) - 1.0) < 1e-3 or (nx == 0 and ny == 0 and nz == 0)
 
 
 def test_parts_heart_without_letters_still_renders(tmp_path):

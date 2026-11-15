@@ -476,9 +476,8 @@ def settings_text(state: dict) -> str:
         f"Family width : {fmt_num(state['width'])} mm",
         f"Family hole  : {fmt_num(state['hole'])} mm",
         "",
-        "Height rule: letter/bear/heart/star = width/2, "
+        "Height rule: letter/bear/heart/star/Defender = width/2, "
         "doughnut = width/4, shallot = width.",
-        "Defender beads are 30 mm thick.",
         "",
     ]
     for bead in BEADS:

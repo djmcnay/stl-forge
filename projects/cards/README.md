@@ -79,6 +79,7 @@ side is the top, and the large front face carries the Artemis logo.
 
 | path | what |
 |---|---|
+| `main.py` | one-command CLI builder (`--preset`, `--card`, `--deck-t`, `--wall`, `--fit`, `--save-to`, `--previews`) |
 | `card-sizes.json` | validated card sizes and corner radii |
 | `param-defaults.json` | canonical box parameter snapshot + derived dimensions |
 | `presets.json` | named preset for the UNO Junior box |
@@ -113,9 +114,12 @@ SolidCraft model. The SolidCraft STL measures 27,318.39 mm3 and 4,380
 triangles; the OpenSCAD render measures 27,318.52 mm3 and 3,624 facets, with
 the same 60.6 x 19.6 x 89.6 mm bounding box.
 
-Render it with the repo pipeline:
+Render it with the project CLI or the repo pipeline:
 
 ```bash
+python3 projects/cards/main.py --save-to /tmp/cards-check --previews
+
+# Or via utilities/forge.py:
 python3 utilities/forge.py \
     --presets projects/cards/presets.json \
     --only uno-junior-box \

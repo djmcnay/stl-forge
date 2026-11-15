@@ -133,120 +133,35 @@ circle_pts = [for (i = [0 : $fn - 1])
               let(a = 360 * i / $fn) [R_stigma * cos(a), R_stigma * sin(a)]];
 L_circ = len(circle_pts);
 
-// interpolated y=0 (+x) crossing of one outline, bead_star's pairs scan:
-// consecutive vertices straddling the line, linear interpolation between
-// them (or a vertex sitting exactly on y = 0)
-function outline_crossing(pts) =
-    max([
-        for (i = [0 : len(pts) - 1])
-            let(p0 = pts[i], p1 = pts[(i + 1) % len(pts)])
-            if (p0[0] > 0 && p1[0] > 0 && p0[1] * p1[1] <= 0
-                && !(p0[1] == 0 && p1[1] == 0))
-                p0[1] == 0 ? p0[0]
-                           : p0[0] + (p1[0] - p0[0]) * (0 - p0[1]) / (p1[1] - p0[1])
-    ]);
-
-cross_star = outline_crossing(star_pts);
-cross_circ = outline_crossing(circle_pts);
+cross_star = bead_outline_crossing_x(star_pts);
+cross_circ = bead_outline_crossing_x(circle_pts);
 // the union's crossing is the outermost of the two:
 hole_entry_x = max(cross_star, cross_circ);
 assert(hole_entry_x > 0, "hole_entry_x must be positive: no +x union crossing of y=0 found");
 
 // the straight bore must clear every wall it can reach
 wall_span_x = max(
-    max([for (p = star_pts)   if (abs(p[1]) <= R_throat) p[0]]),
-    max([for (p = circle_pts) if (abs(p[1]) <= R_throat) p[0]]));
+    bead_outline_span_x(star_pts, R_throat),
+    bead_outline_span_x(circle_pts, R_throat));
 hole_len = wall_span_x + extra;
 echo(flower_hole_entry_x = hole_entry_x, flower_cross_star = cross_star,
      flower_cross_stigma = cross_circ, flower_hole_len = hole_len);
 
 // ---- fillet geometry: bead.scad's quarter arc, carried in z-slices -------
-// bead.scad revolves one profile whose corners hold a 32-segment quarter arc.
-// The star cannot revolve, so the SAME arc point set (same angles, same
-// inscribed-chord convention: each slab takes the inset of its base point)
-// drives uniform-erosion slices of the star outline instead. The star has
-// CUSPS at its tips, so offset(r=-u) erosion is the correct inset primitive
-// (hull() would fill the clefts); vertices are never hand-displaced.
 n_fillet = 32;
-// slab z-step: petals c / n_fillet = 30 / 32 = 0.9375 mm,
-//              stigma sc / n_fillet = 10 / 32 = 0.3125 mm (n_fillet kept 32)
-c = fillet_radius;
-side_len = height - 2 * c;          // petal straight wall band (bead.scad: H - 2*c);
-                                    // 0 at c = height / 2: the two fillet bands meet
-fillet_u = [for (i = [0 : n_fillet]) c - c * cos(-90 + 90 * i / n_fillet)]; // inset from wall
-fillet_z = [for (i = [0 : n_fillet]) c + c * sin(-90 + 90 * i / n_fillet)]; // z of arc point
-
-// stigma arc tables: the SAME formulas, the SAME slab count n_fillet = 32
-// and the SAME z band 0..height, driven by the stigma's own radius
-// (10 mm; the petals now run 30 mm, so the two stacks are NOT shared tables)
-sc = stigma_fillet_radius;
-side_len_s = height - 2 * sc;       // stigma straight wall band
-fillet_u_s = [for (i = [0 : n_fillet]) sc - sc * cos(-90 + 90 * i / n_fillet)]; // inset from stigma wall
-fillet_z_s = [for (i = [0 : n_fillet]) sc + sc * sin(-90 + 90 * i / n_fillet)]; // z of arc point
 
 // ---- body: filleted petals, THEN the filleted stigma cylinder (one solid) -
-// Step-4 construction: petal_body() stands alone as the erosion-slab stack
-// over the star outline with the TRIPLED quarter-round face fillets at
-// both faces (width / 4 = 30 mm at defaults, n_fillet = 32 kept). The union
-// with the filleted stigma solid happens only AFTER that filleted petal
-// solid exists, and the stigma is fully built with its own z band
-// 0..height before the union as well. With c = height / 2 the straight
-// mid band vanishes: the bottom and top fillet slabs abut exactly at
-// z = height / 2. The 30 mm plan insets can leave the petals detached
-// from the stigma disc in low and high z bands (their valley at 14.28 is
-// deep inside the enlarged stigma wall at 27.27); this is verified by a
-// components count on the render and REPORTED, never hand-tuned.
 module petal_body() {
-    union() {
-        // bottom fillet: slabs [z_i, z_i+1] with inset u_i (inscribed chords)
-        for (i = [0 : n_fillet - 1])
-            translate([0, 0, fillet_z[i]])
-                linear_extrude(height = fillet_z[i+1] - fillet_z[i])
-                    offset(r = -fillet_u[i])
-                        star_2d(diameter = width, points = points,
-                                roundness = roundness, depth = petal_depth);
-        // straight side wall; collapses like bead.scad when c == height/2
-        if (side_len > 0.001)
-            translate([0, 0, c])
-                linear_extrude(height = side_len)
-                    star_2d(diameter = width, points = points,
-                            roundness = roundness, depth = petal_depth);
-        // top fillet: mirrored slabs [H - z_k+1, H - z_k] with inset u_k
-        for (k = [0 : n_fillet - 1])
-            translate([0, 0, height - fillet_z[k+1]])
-                linear_extrude(height = fillet_z[k+1] - fillet_z[k])
-                    offset(r = -fillet_u[k])
-                        star_2d(diameter = width, points = points,
-                                roundness = roundness, depth = petal_depth);
-    }
+    bead_extrude_filleted(height = height, fillet_radius = fillet_radius,
+                          n_fillet = n_fillet)
+        star_2d(diameter = width, points = points,
+                roundness = roundness, depth = petal_depth);
 }
 
 module stigma_body() {
-    // central stigma cylinder with ITS OWN quarter-round face fillets: the
-    // SAME erosion-slab construction over the stigma circle outline (bottom
-    // + top stacks exactly like the petals', same slab count and arc
-    // formulas, same z band 0..height), built BEFORE the union. The circle
-    // is convex, so offset(r = -u) erosion is the plain inward inset of it
-    // (no cusps on this outline).
-    union() {
-        // bottom fillet: slabs [z_i, z_i+1] with inset u_i (inscribed chords)
-        for (i = [0 : n_fillet - 1])
-            translate([0, 0, fillet_z_s[i]])
-                linear_extrude(height = fillet_z_s[i+1] - fillet_z_s[i])
-                    offset(r = -fillet_u_s[i])
-                        circle(r = R_stigma);
-        // straight side wall; collapses like bead.scad when sc == height/2
-        if (side_len_s > 0.001)
-            translate([0, 0, sc])
-                linear_extrude(height = side_len_s)
-                    circle(r = R_stigma);
-        // top fillet: mirrored slabs [H - z_k+1, H - z_k] with inset u_k
-        for (k = [0 : n_fillet - 1])
-            translate([0, 0, height - fillet_z_s[k+1]])
-                linear_extrude(height = fillet_z_s[k+1] - fillet_z_s[k])
-                    offset(r = -fillet_u_s[k])
-                        circle(r = R_stigma);
-    }
+    bead_extrude_filleted(height = height, fillet_radius = stigma_fillet_radius,
+                          n_fillet = n_fillet)
+        circle(r = R_stigma);
 }
 
 module flower_body() {

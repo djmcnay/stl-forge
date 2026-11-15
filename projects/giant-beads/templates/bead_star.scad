@@ -496,154 +496,35 @@ assert(fillet_radius <= height / 2, "fillet_radius must be <= height/2 so fillet
 // entrances (radius capped by the star wall-safe dial; see r_mouth above).
 // The old spherical scoop, ball rollover, and revolved well are out.
 star_pts = star_vertices(width, points, roundness, petal_depth);
-L_pts = len(star_pts);
-// index of the outline vertex nearest the hole axis on the +x side
-// (max() over vectors is not portable OpenSCAD, so a two-pass scalar min):
-min_y = min([for (i = [0 : L_pts - 1]) if (star_pts[i][0] > 0) abs(star_pts[i][1])]);
-cross_i = [for (i = [0 : L_pts - 1]) if (star_pts[i][0] > 0 && abs(star_pts[i][1]) == min_y) i][0];
-hole_entry_x = max([
-    for (i = [0 : L_pts - 1])
-        let(p0 = star_pts[i], p1 = star_pts[(i + 1) % L_pts])
-        if (p0[0] > 0 && p1[0] > 0 && p0[1] * p1[1] <= 0 && !(p0[1] == 0 && p1[1] == 0))
-            p0[1] == 0 ? p0[0]
-                       : p0[0] + (p1[0] - p0[0]) * (0 - p0[1]) / (p1[1] - p0[1])
-]);
+hole_entry_x = bead_outline_crossing_x(star_pts);
 assert(hole_entry_x > 0, "hole_entry_x must be positive: no +x outline crossing of y=0 found");
 // the straight bore must clear every wall it can reach (the
 // oblique flank pokes beyond the centre-line crossing):
-wall_span_x = max([for (p = star_pts) if (abs(p[1]) <= R_throat + r_mouth) p[0]]);
+wall_span_x = bead_outline_span_x(star_pts, R_throat + r_mouth);
 hole_len = wall_span_x + extra;
 echo(star_hole_entry_x = hole_entry_x, star_hole_len = hole_len,
      star_r_mouth = r_mouth);
 
-// ---- Ball-fillet mouth (ported from bead_heart.scad) ---------------------
-// A true rolling-ball fillet: remove the material between the sharp edge
-// and the ball of radius r_mouth tangent to both the bore and the
-// wall. The 2D corner sliver is swept along the actual mouth edge, so it
-// stays tangent to both surfaces even though the star wall is oblique.
-
-// wall position and outward normal as functions of y on the +x side
-function wall_x_at(y) =
-    max([for (i = [0 : L_pts - 1])
-        let(p0 = star_pts[i], p1 = star_pts[(i + 1) % L_pts])
-        if (p0[0] > 0 && p1[0] > 0 && p0[1] != p1[1] &&
-            (p0[1] - y) * (p1[1] - y) <= 0)
-            p0[0] + (p1[0] - p0[0]) * (y - p0[1]) / (p1[1] - p0[1])]);
-
-// outward wall normal from a finite difference of the outline (smoother
-// than a single polygon segment; the y-increasing tangent gives
-// n = (t.y, -t.x))
-function wall_n_at(y) =
-    let(e = 0.5,
-        p0 = [wall_x_at(y - e), y - e],
-        p1 = [wall_x_at(y + e), y + e],
-        tx = p1[0] - p0[0],
-        ty = p1[1] - p0[1],
-        m = sqrt(tx * tx + ty * ty))
-        [ty / m, -tx / m, 0];
-
-function vsub(a, b) = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-function vadd(a, b) = [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-function vmul(a, s) = [a[0] * s, a[1] * s, a[2] * s];
-function vdot(a, b) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-mf_r = r_mouth;
-mf_n = 240;                                  // samples around the mouth edge
-mf_arc = 16;                                 // samples across the fillet arc
-mf_th = [for (i = [0 : mf_n - 1]) 360 * i / mf_n];
-mf_E = [for (a = mf_th)
-    [wall_x_at(R_throat * cos(a)), R_throat * cos(a),
-     height / 2 + R_throat * sin(a)]];
-mf_nb = [for (a = mf_th) [0, cos(a), sin(a)]];          // bore outward normal
-mf_nw = [for (a = mf_th) wall_n_at(R_throat * cos(a))]; // wall outward normal
-mf_c0 = [for (i = [0 : mf_n - 1]) vdot(mf_nb[i], mf_nw[i])];
-mf_s0 = [for (i = [0 : mf_n - 1]) sqrt(max(1e-9, 1 - mf_c0[i] * mf_c0[i]))];
-// in-plane axis perpendicular to the bore normal
-mf_e2 = [for (i = [0 : mf_n - 1])
-    vmul(vsub(mf_nw[i], vmul(mf_nb[i], mf_c0[i])), 1 / mf_s0[i])];
-
-// One cross-section, perpendicular to the mouth edge: the edge point,
-// then the ball arc from the bore tangency (phi = 180) to the wall
-// tangency (phi = acos(c0)). The polygon is exactly the sliver the
-// fillet removes.
-function mf_sec(i) =
-    let(c0 = mf_c0[i], s0 = mf_s0[i], e1 = mf_nb[i], e2 = mf_e2[i],
-        th = acos(max(-1, min(1, c0))),
-        b_c = -mf_r * (1 + c0) / s0)
-    concat(
-        [mf_E[i]],
-        [for (k = [0 : mf_arc])
-            let(phi = 180 - (180 - th) * k / mf_arc)
-                vadd(mf_E[i],
-                     vadd(vmul(e1, mf_r * (1 + cos(phi))),
-                          vmul(e2, b_c + mf_r * sin(phi))))]
-    );
-
-mf_w = mf_arc + 2;                           // vertices per cross-section
-mf_pts = [for (i = [0 : mf_n - 1]) each mf_sec(i)];
-mf_faces = [for (i = [0 : mf_n - 1])
-    for (j = [0 : mf_w - 1])
-        let(a = i * mf_w + j,
-            b = i * mf_w + (j + 1) % mf_w,
-            c = ((i + 1) % mf_n) * mf_w + (j + 1) % mf_w,
-            d = ((i + 1) % mf_n) * mf_w + j)
-        each [[a, b, c], [a, c, d]]];
-
-module mf_cutter() {
-    polyhedron(points = mf_pts, faces = mf_faces, convexity = 10);
-}
-
-// Shared mouth: straight bore + the swept ball fillet at both mouths
-// (the star is symmetric about x = 0).
+// Shared mouth: straight bore + the swept rolling-ball fillet at both mouths
+// (bead_string_hole_swept_ball from bead_common.scad; the star is symmetric about x = 0).
 module string_hole() {
-    translate([0, 0, height / 2])
-        bead_string_hole_plain(
-            R_throat = R_throat,
-            hole_len = hole_len);
-    mf_cutter();
-    mirror([1, 0, 0]) mf_cutter();
+    bead_string_hole_swept_ball(
+        pts = star_pts, height = height, R_throat = R_throat,
+        r_mouth = r_mouth, hole_len = hole_len);
 }
 
 // ---- Fillet geometry: bead.scad's quarter arc, carried in z-slices -------
-// bead.scad revolves one profile whose corners hold a 32-segment quarter arc.
-// The star cannot revolve, so the SAME arc point set (same angles, same
-// inscribed-chord convention: each slab takes the inset of its base point)
-// drives uniform-erosion slices of the star outline instead. The star has
-// CUSPS at its tips, so offset(r=-u) erosion is the correct inset primitive
-// (hull() would fill the clefts); vertices are never hand-displaced.
 n_fillet = 32;
-c = fillet_radius;
-side_len = height - 2 * c;          // straight wall band (bead.scad: H - 2*c)
-fillet_u = [for (i = [0 : n_fillet]) c - c * cos(-90 + 90 * i / n_fillet)]; // inset from wall
-fillet_z = [for (i = [0 : n_fillet]) c + c * sin(-90 + 90 * i / n_fillet)]; // z of arc point
 
 // ---- deliverable: the star-face cylinder with the string hole ------------
 // petal_depth (bead family name) maps to the generator's `depth` argument.
 // One tip points vertically up (the generator orients it; no rotation here).
 // Quarter-round face fillets at both faces (width/12), z = 0 base.
 module star_body() {
-    union() {
-        // bottom fillet: slabs [z_i, z_i+1] with inset u_i (inscribed chords)
-        for (i = [0 : n_fillet - 1])
-            translate([0, 0, fillet_z[i]])
-                linear_extrude(height = fillet_z[i+1] - fillet_z[i])
-                    offset(r = -fillet_u[i])
-                        star_2d(diameter = width, points = points,
-                                roundness = roundness, depth = petal_depth);
-        // straight side wall; collapses like bead.scad when c == height/2
-        if (side_len > 0.001)
-            translate([0, 0, c])
-                linear_extrude(height = side_len)
-                    star_2d(diameter = width, points = points,
-                            roundness = roundness, depth = petal_depth);
-        // top fillet: mirrored slabs [H - z_k+1, H - z_k] with inset u_k
-        for (k = [0 : n_fillet - 1])
-            translate([0, 0, height - fillet_z[k+1]])
-                linear_extrude(height = fillet_z[k+1] - fillet_z[k])
-                    offset(r = -fillet_u[k])
-                        star_2d(diameter = width, points = points,
-                                roundness = roundness, depth = petal_depth);
-    }
+    bead_extrude_filleted(height = height, fillet_radius = fillet_radius,
+                          n_fillet = n_fillet)
+        star_2d(diameter = width, points = points,
+                roundness = roundness, depth = petal_depth);
 }
 
 difference() {

@@ -103,3 +103,20 @@ def test_generated_logo_module_is_present():
     assert "module artemis_logo_2d()" in logo
     assert "ARTEMIS_LOGO_ARTWORK_W = 37.749023;" in logo
     assert "ARTEMIS_LOGO_ARTWORK_H =" in logo
+
+
+def test_cards_main_cli_contract_and_overrides(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cards_main", ROOT / "main.py")
+    cmain = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cmain)
+
+    cards = cmain.load_card_sizes()
+    ns = cmain.parse_args(["--card", "poker", "--deck-t", "20"])
+    ov = cmain.build_overrides(ns, cards)
+    assert ov == {"card_w": 63.5, "card_h": 88.9, "deck_t": 20.0}
+
+    # Unknown card or negative deck thickness exits 2
+    assert cmain.main(["--card", "tarot", "--save-to", str(tmp_path)]) == 2
+    assert cmain.main(["--deck-t", "-5", "--save-to", str(tmp_path)]) == 2
+    assert cmain.main(["--preset", "nonexistent", "--save-to", str(tmp_path)]) == 2

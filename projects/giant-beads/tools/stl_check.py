@@ -15,6 +15,8 @@ import argparse
 import struct
 import sys
 
+from pathlib import Path
+
 import numpy as np
 
 WELD_MM = 0.02          # vertices closer than this are the same vertex
@@ -24,7 +26,7 @@ FLAT_COS = 0.95         # |normal.z| above this counts as a horizontal face
 
 def load(path):
     """Triangle normals and vertices from a binary STL."""
-    data = open(path, "rb").read()
+    data = Path(path).read_bytes()
     if len(data) < 84:
         raise SystemExit("%s: too short to be a binary STL" % path)
     count = struct.unpack_from("<I", data, 80)[0]

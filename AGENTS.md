@@ -1,111 +1,138 @@
-# AGENTS.md — stl-forge layout contract
+# AGENTS.md — stl-forge layout, tidiness & documentation contract
 
-This file is the agent-facing enforcement of the repo structure.
-Human overview: `README.md`. Agent skill contract: `SKILL.md`.
-Utilities detail: `utilities/README.md`. Vault rules: `vault/README.md`.
+This file is the authoritative, agent-facing enforcement contract for the
+repository structure, tidiness, and documentation hygiene.
+- **Human overview**: `README.md`
+- **Agent technical & pipeline contract**: `SKILL.md`
+- **Shared utilities detail**: `utilities/README.md`
+- **Learnings vault rules**: `vault/README.md`
 
-Root layout (no other top-level content; tool-installed dirs in
-`.agents/` / `.opencode/` are owned by their tools, do not hand-edit):
+---
 
-```
+## Core Mandates for Every Agent
+
+1. **Keep the Repository Immaculate (Zero Clutter Tolerance)**
+   - **Never commit generated meshes or scratch files**: `*.stl`, `*.3mf`, `*.bak`, `*.log`, `**/.tmp/`, `**/.render-scratch/`, `regr-*/`, and `stl-forge-*/` are strictly gitignored. If a render or archive ever appears in `git status --short`, fix `.gitignore` and remove the file — never stage or commit it.
+   - **Clean up after yourself before finishing**: Purge temporary renders, scratch folders, and ad-hoc test artifacts at the end of every task. Never create nested virtualenvs (e.g. `.trace-venv`) inside `.render-scratch/` or `.tmp/`.
+   - **No stray files at repo root or project root**: Do not drop `.scad`, `.py`, `.json`, or markdown notes outside their designated directories. Investigation notes and findings belong exclusively in `vault/YYYYMMDD_topic.md` with YAML frontmatter.
+   - **Never touch `solidcraft/`**: `projects/*/solidcraft/` holds long-lived CAD model state (`.sc`, `.step`). Never delete, move, or "tidy" files inside `solidcraft/`.
+
+2. **Keep Documentation Synchronized ("Code + Docs Ship Together")**
+   - **Outdated documentation is a bug**: Treat every sentence in `README.md`, `AGENTS.md`, `SKILL.md`, `utilities/README.md`, and `projects/*/README.md` as part of your change's blast radius. When a geometry rule, mouth construction, CLI flag, or shared helper changes, update every doc describing it in the **same commit**.
+   - **Template defaults & `param-defaults.json` lockstep**: Any change to a `.scad` parameter or default value **must** be accompanied by a matching update to `projects/<project>/param-defaults.json`, `presets.json` (if affected), and the parameter table in `projects/<project>/README.md` in the **same commit**.
+   - **Template & project registration**: Adding a new `.scad` template requires registering it in `param-defaults.json`, `tests/test_spec_and_naming.py` (`TEMPLATE_DEFAULTS`), and the project `README.md`. Adding a new project under `projects/<name>/` requires updating root `README.md`, `AGENTS.md`, and `SKILL.md` in the same commit.
+   - **Bump `SKILL.md` version**: Whenever `SKILL.md`, `utilities/forge.py`, or shared template rules change, increment the `version:` field in `SKILL.md` frontmatter in the same commit.
+
+---
+
+## Root Layout
+
+No other top-level files or directories are permitted (tool-managed directories `.agents/` and `.opencode/` are owned by their tools; do not hand-edit):
+
+```text
 .
-├── README.md        # human overview (maintain with every structural change)
-├── AGENTS.md        # this contract
-├── SKILL.md         # skill contract for agents picking up this repo
-├── .gitignore       # *.stl / *.3mf / .tmp / regr-* ignored
-├── LICENSE
-├── utilities/       # shared pipeline + tools (see below)
-├── projects/        # finished part families (see below)
-└── vault/           # Obsidian vault for learnings (YYYYMMDD + tags)
+├── README.md        # Human-readable overview & quick-start guide (keep current!)
+├── AGENTS.md        # This layout, tidiness & documentation contract
+├── SKILL.md         # Agent skill contract (OpenSCAD pipeline, geometry & verification rules)
+├── .gitignore       # Ignores *.stl, *.3mf, *.bak, **/.tmp/, **/.render-scratch/, **/.venv/
+├── LICENSE          # MIT license
+├── utilities/       # Shared headless pipeline, STL probe & core helpers
+├── projects/        # Self-contained part families (giant-beads, cards, ...)
+├── vault/           # Obsidian vault for dated learnings (YYYYMMDD_topic.md + YAML frontmatter)
+└── archive/         # Out-of-scope historical research (not imported or built)
 ```
 
-## utilities/
+---
 
-Code shared between projects (or generic tooling). Current files:
+## `utilities/` — Shared Pipeline & Helpers
 
-- `forge.py` — generic renderer/packager (run from repo root:
-  `python3 utilities/forge.py --out <dir>`). Path base is
-  `utilities/`; project templates resolve via `REPO_ROOT/projects/*/templates`.
-- `core/` — STL probe + preview annotation helpers.
-- `templates/box.scad` + `presets.json` — the open-top box example family.
-- `references/` — CAD-route / Bambu / shape-acceptance references.
-- `scripts/` — one-off scripts (`.gitkeep` if empty).
+Code used by more than one project (or generic pipeline tooling) lives here.
+Rule: **anything used by two projects goes in `utilities/`, never copied per project.**
 
-App panels are per-project, not master utilities: a project may add
-`projects/<project>/app/` (e.g. `projects/giant-beads/app/`, renders
-only to its own `.render-scratch/`).
+- `forge.py` — Generic headless renderer, row-layout merger, and Bambu `.3mf` packager. Run from repo root (`python3 utilities/forge.py --out <dir>`). Resolves templates under `utilities/templates/` first, then `projects/*/templates/`. Also exposes shared helpers (`validate_binary_stl`, `normalise_word`, `dedupe_letters`, `merge_row_stls`, `verify_merged_row_stl`, `render_word_previews`, `d_args_for_params`, `build_bead_3mf`, `validate_bead_3mf`).
+- `core/stl_probe.py` — Format-agnostic STL inspector (`validate_binary_stl`, `probe_binary_header`, `binary_stl_stats`, `signed_volume`, `load`, `bbox`, `slice_at`; supports `--slice-z Z` and `--volume`).
+- `core/annotate_preview.py` — Delivery verification overlay (draws spec circle, centre cross, and letter/object bounding box; requires Pillow).
+- `templates/box.scad` + `presets.json` — Open-top parametric storage box example family.
+- `references/` — Generic CAD route comparisons (`alt-cad-routes.md`), Bambu `.3mf` specification (`bambu-3mf.md`), and silhouette acceptance metrics (`shape-acceptance.md`).
+- `scripts/` — One-off maintenance scripts (`.gitkeep` if empty).
 
-Rule: anything used by TWO projects goes in `utilities/`, not copied per
-project. A template used by one project only lives under that project.
+App panels (e.g. Gradio workbenches) are per-project (`projects/<project>/app/`), not master utilities, and must write renders only to their own gitignored `.render-scratch/`.
 
-## projects/<project>/
+---
 
-Each finished family owns its parameters and renders. Required skeleton
-(create all dirs even if empty, with `.gitkeep` where needed):
+## `projects/<project>/` — Finished Part Families
 
-```
+Each finished family owns its templates, parameters, tools, and tests. Required skeleton (create all directories even if empty, with `.gitkeep` where needed):
+
+```text
 projects/<project>/
-├── README.md          # project overview + param story (non-coders must cope)
-├── main.py            # optional one-command builder (stdlib only)
-├── presets.json       # named presets consumed by main.py / forge.py
-├── param-defaults.json # canonical defaults snapshot (keep in sync with templates)
-├── templates/         # completed .scad templates (SKILL.md references these)
-├── tests/             # project-specific unit tests
-├── tools/             # project-specific helpers
-├── app/               # optional per-project app (e.g. Gradio panel; .render-scratch ignored)
-├── solidcraft/        # SolidCraft models (DO NOT DELETE; never clean these)
-├── stl/               # generated STLs, GITIGNORED (never commit .stl)
-└── .tmp/              # WIP / scratch, GITIGNORED and purged regularly
+├── README.md           # Plain-language project overview + parameter story (for humans & Customizer users)
+├── main.py             # One-command CLI builder (Python stdlib only; works from any cwd)
+├── presets.json        # Named presets consumed by main.py and utilities/forge.py
+├── param-defaults.json # Canonical parameter defaults snapshot (tested against templates/*.scad)
+├── templates/          # Committed, reviewed .scad templates and shared family modules
+├── references/         # Optional project-specific reference docs, traces, and checklists
+├── assets/             # Optional source vector/image assets (e.g. SVG logos)
+├── tests/              # Project pytest suite (contract, naming, and gated render tests)
+├── tools/              # Project-specific CLI helpers and generators
+├── app/                # Optional per-project interactive app (e.g. Gradio; renders to .render-scratch/)
+├── solidcraft/         # SolidCraft B-rep models & STEP exports (DO NOT DELETE OR CLEAN)
+├── stl/                # Local STL output directory, GITIGNORED (never commit .stl)
+└── .tmp/               # WIP / scratch directory, GITIGNORED and purged regularly
 ```
 
-- `templates/` is the committed, reviewed geometry. No `.tmp` copies
-  in `templates/`, no stray `.scad` at project root.
-- `main.py` (if present) must work from any cwd (resolve relative to
-  `__file__`). It imports `forge` from `utilities/` via a sys.path shim.
-- `param-defaults.json` mirrors the parameter defaults in
-  `templates/*.scad` + `presets.json` so a new agent can copy defaults
-  without reading SCAD. Update it in the same commit as any template
-  default change; tests may assert on it.
-- `solidcraft/` is long-lived model state. Never delete, never move to
-  `.tmp/`, never empty it for tidiness.
-- `stl/` and `.tmp/` are always gitignored. If a render lands in git
-  status, the ignore has broken — fix the ignore, don't commit the mesh.
-- Regression archives (`regr-*`, huge probe STLs/PNGs/logs) belong in
-  `.tmp/archived-regr-*` until purged — never at project root, never
-  tracked.
+### Project Rules
 
-## vault/
+- **`templates/`**: Committed, reviewed geometry only. No `.tmp` or `.bak` copies in `templates/`, and no stray `.scad` files at the project root. Shared project-level OpenSCAD modules belong in `<family>_common.scad` (such as `bead_common.scad` and `bead_defender_common.scad` in `projects/giant-beads/templates/`).
+- **`main.py`**: Must run cleanly from any working directory (resolve paths via `Path(__file__).resolve().parent`) and import `forge` from `utilities/` via `sys.path`.
+- **`param-defaults.json`**: Mirrors the literal and derived defaults in `templates/*.scad` and `presets.json` so agents and tests can inspect defaults without parsing SCAD. Update it in the same commit as any template default change.
+- **`solidcraft/`**: Permanent CAD model state. Never delete, move to `.tmp/`, or empty it.
+- **`stl/` and `.tmp/`**: Always gitignored. Regression archives (`regr-*`, probe STLs/PNGs/logs) belong in `.tmp/` until purged — never at repo or project root, and never tracked.
 
-Obsidian vault for learnings (see `vault/README.md` for the full rule):
+---
 
-- Files only, no subfolders. Every learnings file is `YYYYMMDD_topic.md`
-  with YAML frontmatter (`title`, `date`, `tags`).
-- Stray `FINDINGS_*.md` at root or in `projects/` belong in `vault/` —
-  rename with `git mv`, add frontmatter, keep the body byte-identical.
+## `vault/` — Obsidian Vault for Learnings
 
-## Placement rules (anti-proliferation)
+See `vault/README.md` for full details:
+- Flat directory only (no subfolders).
+- Every note is named `YYYYMMDD_topic.md` (using the date the work occurred) and begins with YAML frontmatter (`title`, `date`, `tags`).
+- Any stray `FINDINGS_*.md` or investigation note must be moved into `vault/` (`git mv`), given frontmatter, and kept byte-identical in body.
 
-- New markdown learning / investigation note → `vault/`, never scattered.
-- New reference doc for the generic pipeline → `utilities/references/`.
-- New shared `.scad` helper → only in `utilities/templates/` if it is a
-  completed template, or in `projects/<p>/templates/` if it belongs to
-  that family.
-- New project → `projects/<name>/` skeleton above; update root `README.md`
-  (project list) in the same commit.
-- Deliverable/draft STLs for the principal → `~/Downloads/stl-forge/`
-  (the allowed external folder). Not in the repo.
+---
 
-## Verification before pushing
+## Placement Rules (Anti-Proliferation Summary)
+
+| Artifact Type | Where It Belongs |
+|---|---|
+| Investigation note / learning / findings | `vault/YYYYMMDD_topic.md` (with YAML frontmatter) |
+| Generic CAD / slicer / verification reference | `utilities/references/` |
+| Project-specific reference / trace / checklist | `projects/<project>/references/` |
+| Shared Python pipeline / STL probe helper | `utilities/forge.py` or `utilities/core/` |
+| Shared `.scad` module within a project | `projects/<project>/templates/<family>_common.scad` |
+| Generic example `.scad` template | `utilities/templates/` |
+| New part family project | `projects/<name>/` (full skeleton + update `README.md`, `AGENTS.md`, `SKILL.md`) |
+| Deliverable / draft STLs for the principal | `~/Downloads/stl-forge/` (never inside the git repo) |
+
+---
+
+## Mandatory Pre-Commit & Pre-Completion Checklist
+
+Run these checks before every commit and before marking any task complete:
 
 ```bash
-python3 utilities/forge.py --out <scratch>/stl-check   # exit 0, summary table
-python3 -m pytest projects/<project>/tests -q
-git status --short   # no *.stl / *.3mf staged
+# 1. Verify the generic box pipeline renders and validates cleanly
+python3 utilities/forge.py --out /tmp/stl-forge-check
+
+# 2. Run all project test suites
+python3 -m pytest projects/giant-beads/tests projects/cards/tests -q
+
+# 3. Clean up any temporary scratch directories created during verification
+rm -rf /tmp/stl-forge-check
+
+# 4. Inspect git status: ONLY source, tests, and documentation may be staged
+git status --short
 ```
 
-- Never `git add -A` without checking `git status --short` shows only
-  source + docs (renders/`regr-*` were historically swept into history).
-- After any geometry change: render the affected preset, validate the
-  binary STL (`84 + 50*n`), and refresh the deliverable STL for the
-  principal. A template default change and `param-defaults.json` update
-  ship together.
+- **Never run `git add -A` blindly**: Always inspect `git status --short` first and stage explicit paths so generated `.stl`, `.3mf`, `.png`, `.log`, or scratch directories never enter git history.
+- **Byte-identity gate for template refactors**: When refactoring `.scad` code without an intended geometry change, render binary STLs before and after and verify `cmp` byte-identity before committing.
+- **Verify documentation sync**: Confirm `README.md`, `AGENTS.md`, `SKILL.md`, `param-defaults.json`, and project `README.md` files reflect all code or parameter changes made in the session.

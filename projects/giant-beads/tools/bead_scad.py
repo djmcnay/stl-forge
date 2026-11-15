@@ -58,7 +58,8 @@ TREAD_RESAMPLE_MM = 0.25    # see resample(): the wheel crown is an offset of
 # and a fixed move for the lamps.
 FILLET_MM = 1.0             # matches fillet_radius in the template
 FACE_MARGIN_MM = FILLET_MM / 2   # extra margin on etched lines
-PAD_COVE_MM = 1.0           # matches pad_cove in the template
+PAD_COVE_MM = 1.0           # lamp/pad inward clearance allowance past the face fillet
+                            # (template pad_cove is 0.2 mm; 1.0 mm gives a 0.8 mm flat margin)
 LAMP_NUDGE_MM = 3.0         # the principal's figure for a lamp sat too close
 TREAD_LOW_MM = 3.0          # matches tread_low in the template
 
@@ -677,8 +678,11 @@ def text_of(doc, frame, data, view_name):
 
 def write_scad(doc, frame, data, out_path, view_name):
     text = text_of(doc, frame, data, view_name)
-    old = open(out_path).read() if os.path.exists(out_path) else None
-    with open(out_path, "w") as fh:
+    old = None
+    if os.path.exists(out_path):
+        with open(out_path, encoding="utf-8") as fh:
+            old = fh.read()
+    with open(out_path, "w", encoding="utf-8") as fh:
         fh.write(text)
     return old != text
 
@@ -691,7 +695,8 @@ def data_path(view_name=DEFAULT_VIEW):
 def render_text(view_name=DEFAULT_VIEW):
     """The generated SCAD as text, without touching the templates folder."""
     view = viewdata.load(view_name)
-    doc = json.load(open(viewdata.out_paths(view)["sketch_json"]))
+    with open(viewdata.out_paths(view)["sketch_json"], encoding="utf-8") as fh:
+        doc = json.load(fh)
     frame = Frame(doc)
     data = collect(doc, frame, getattr(view, "TREAD_TOP_PX", None),
                     getattr(view, "SMOOTH_PASSES", None))
@@ -701,7 +706,8 @@ def render_text(view_name=DEFAULT_VIEW):
 def generate(view_name=DEFAULT_VIEW):
     view = viewdata.load(view_name)
     paths = viewdata.out_paths(view)
-    doc = json.load(open(paths["sketch_json"]))
+    with open(paths["sketch_json"], encoding="utf-8") as fh:
+        doc = json.load(fh)
     frame = Frame(doc)
     data = collect(doc, frame, getattr(view, "TREAD_TOP_PX", None),
                     getattr(view, "SMOOTH_PASSES", None))
@@ -755,7 +761,8 @@ def main():
     args = ap.parse_args()
     if args.check:
         view = viewdata.load(args.view)
-        doc = json.load(open(viewdata.out_paths(view)["sketch_json"]))
+        with open(viewdata.out_paths(view)["sketch_json"], encoding="utf-8") as fh:
+            doc = json.load(fh)
         frame = Frame(doc)
         data = collect(doc, frame, getattr(view, "TREAD_TOP_PX", None),
                     getattr(view, "SMOOTH_PASSES", None))

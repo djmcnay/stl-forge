@@ -29,8 +29,7 @@ note. See `app/README.md` for the layout and behaviour contract.
 
 ## One command, all artefacts
 
-Run these from the skill directory `` (the paths below
-are skill-root-relative):
+Run these from the repo root (all paths below are repo-root-relative):
 
 ```bash
 # The one-liner: word row + heart + star + flower
@@ -175,8 +174,7 @@ The `part` parameter selects the solid: `part="body"` (white body with
 the top well + bottom outline groove cut), `part="letter"` (black top
 insert only), `part="assembly"` (body + insert, two-tone preview). The
 letter circle-fit rule scales via `s = (target - 2*bold)/diag_ref` so the
-bbox corners touch the circle, bold inflation sits outside the scale, and
-and (with the funnel default ON) the top-recess rim meets the flat face
+bbox corners touch the circle, bold inflation sits outside the scale, and (with the funnel default ON) the top-recess rim meets the flat face
 through a smooth concave flare 0.2 mm tall - tangent to the straight
 well wall at the flare base and tangent to the face at the rim, so the
 rim is never sharp. Bottom is an outline groove (letter paints by slicer
@@ -225,7 +223,8 @@ contour ring so it stays printable at small widths. Dials: `ear_size`,
 A side-profile bead traced from the Land Rover Defender 90 side drawing:
 boxy roof, raked windscreen, vertical rear body, front bumper, two steel
 wheels and the rear-mounted spare. `width` is the vehicle length; the
-bead is 30 mm thick. Edge fillets default to 4 mm, deliberately gentler
+bead thickness follows the family rule `height = width / 2` (60 mm at
+default width 120). Edge fillets default to 4 mm, deliberately gentler
 than the letter bead's 10 mm, and are exposed as an app slider. Doors,
 windows, wheel arches, steel-wheel rims/spokes, spare wheel, grille,
 vents and bumpers are shallow etch grooves repeated on the front and

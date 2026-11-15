@@ -60,10 +60,9 @@ The app was built and smoke-tested with Gradio 6.31.0 and OpenSCAD
 - **String hole**: the throat diameter, 10 to 40 mm.
 - **Heights** are shown as a readout because the templates define them
   from the family width:
-  - letter, bear, heart, star: `width / 2`
+  - letter, bear, heart, star, Defender profile and rear: `width / 2`
   - doughnut spacer: `width / 4`
   - shallot spacer: `width`
-  - Defender profile and rear: `30 mm thick`
 
 **Per bead** (right column):
 

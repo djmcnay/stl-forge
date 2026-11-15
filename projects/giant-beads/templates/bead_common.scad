@@ -1,17 +1,25 @@
-// bead_common.scad - shared string-hole mouths for the bead template family.
-//
-// Plain hole (bead_string_hole_plain): star/flower use this.
-// Fillet-well (bead_string_hole_well): letter bead (bead.scad) and
-// heart (bead_heart.scad) — the smooth G1 mouth from the letter bead
-// example, ported verbatim. Star keeps the plain bore: the well revolve
-// grazes its oblique flank and fins.
+// bead_common.scad - shared geometry primitives for the giant-bead family:
+//   1. String-hole mouths:
+//      - bead_string_hole_plain(): straight bore along X (flower, bear,
+//        first-pass Defender, and vertical-rotated wide spacer).
+//      - bead_string_hole_well(): revolved quarter-round G1 fillet-well crater
+//        + straight bore (letter bead bead.scad, Defender rear_v2 & front_v2).
+//      - bead_string_hole_swept_ball(): rolling-ball fillet swept along an
+//        oblique 2D outline wall + straight bore (heart bead_heart.scad and
+//        star bead_star.scad).
+//   2. Outline crossing & span helpers:
+//      - bead_outline_crossing_x(pts): scale-invariant +x crossing at y = 0.
+//      - bead_outline_span_x(pts, half_band_y): max +x extent within a y band.
+//   3. Non-circular face-filleted body extrusion:
+//      - bead_extrude_filleted(height, fillet_radius, n_fillet, slice_overlap):
+//        quarter-round top and bottom fillets carried as erosion z-slabs.
 //
 // Coordinate frame: the hole axis is X, the bead centre sits at the origin
 // and the bore is centred on x = 0. The caller supplies the z lift (each
 // template centres the hole on its own face plane, e.g. z = height / 2).
 // The caller also supplies every local value (hole_entry_x, hole_len, ...)
 // exactly as that template derives it; the per-template derivation rules
-// stay in the templates - only the geometry cut is shared here.
+// stay in the templates - only the geometry construction is shared here.
 
 // ---- bead_string_hole_plain(): just a hole ---------------------------------
 //
@@ -112,5 +120,130 @@ module bead_string_hole_well(hole_entry_x, R_throat, r_mouth, extra = 2) {
             mirror([0, 0, 1])
                 rotate_extrude(angle = 360)
                     polygon(crater_profile);
+    }
+}
+
+// ---- Outline crossing & span helpers (scale-invariant) ---------------------
+//
+// Exact +x crossing of a closed 2D polygon `pts` across the y = 0 bore axis,
+// found by linear interpolation between consecutive straddling vertices.
+function bead_outline_crossing_x(pts) =
+    max([
+        for (i = [0 : len(pts) - 1])
+            let(p0 = pts[i], p1 = pts[(i + 1) % len(pts)])
+            if (p0[0] > 0 && p1[0] > 0 && p0[1] * p1[1] <= 0
+                && !(p0[1] == 0 && p1[1] == 0))
+                p0[1] == 0 ? p0[0]
+                           : p0[0] + (p1[0] - p0[0]) * (0 - p0[1]) / (p1[1] - p0[1])
+    ]);
+
+// Maximum +x extent of `pts` within |y| <= half_band_y, used to size hole_len
+// so the straight bore clears oblique flanks that poke past the y = 0 crossing.
+function bead_outline_span_x(pts, half_band_y) =
+    max([for (p = pts) if (abs(p[1]) <= half_band_y) p[0]]);
+
+// Interpolated +x wall coordinate of outline `pts` at height `y`.
+function bead_wall_x_at(pts, y) =
+    let(L = len(pts))
+    max([for (i = [0 : L - 1])
+        let(p0 = pts[i], p1 = pts[(i + 1) % L])
+        if (p0[0] > 0 && p1[0] > 0 && p0[1] != p1[1] &&
+            (p0[1] - y) * (p1[1] - y) <= 0)
+            p0[0] + (p1[0] - p0[0]) * (y - p0[1]) / (p1[1] - p0[1])]);
+
+// Outward 3D unit normal of the extruded +x wall at height `y` (finite
+// difference of the 2D outline; smoother than a single polygon facet).
+function bead_wall_n_at(pts, y, e = 0.5) =
+    let(p0 = [bead_wall_x_at(pts, y - e), y - e],
+        p1 = [bead_wall_x_at(pts, y + e), y + e],
+        tx = p1[0] - p0[0],
+        ty = p1[1] - p0[1],
+        m = sqrt(tx * tx + ty * ty))
+    [ty / m, -tx / m, 0];
+
+// ---- Swept rolling-ball mouth fillet (oblique walls: heart, star) ----------
+//
+// On non-circular outlines (heart, star) the wall is oblique to the X bore
+// axis, so a revolved crater would graze the flank and leave a fin. Instead,
+// a ball of radius `r_mouth` is rolled along the 3D bore-wall intersection
+// curve and the 2D corner sliver (edge point + tangent ball arc) is swept
+// into a closed polyhedron cutter at both mouths (+x and mirrored -x).
+function _vsub3(a, b) = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+function _vadd3(a, b) = [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+function _vmul3(a, s) = [a[0] * s, a[1] * s, a[2] * s];
+function _vdot3(a, b) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function _swept_ball_sec(E_i, nb_i, nw_i, c0, s0, e2_i, mf_r, mf_arc) =
+    let(th = acos(max(-1, min(1, c0))),
+        b_c = -mf_r * (1 + c0) / s0)
+    concat(
+        [E_i],
+        [for (k = [0 : mf_arc])
+            let(phi = 180 - (180 - th) * k / mf_arc)
+                _vadd3(E_i,
+                       _vadd3(_vmul3(nb_i, mf_r * (1 + cos(phi))),
+                              _vmul3(e2_i, b_c + mf_r * sin(phi))))]
+    );
+
+module bead_swept_ball_mouth_one(pts, height, R_throat, r_mouth, mf_n = 240, mf_arc = 16) {
+    mf_th = [for (i = [0 : mf_n - 1]) 360 * i / mf_n];
+    mf_E = [for (a = mf_th)
+        [bead_wall_x_at(pts, R_throat * cos(a)),
+         R_throat * cos(a),
+         height / 2 + R_throat * sin(a)]];
+    mf_nb = [for (a = mf_th) [0, cos(a), sin(a)]];
+    mf_nw = [for (a = mf_th) bead_wall_n_at(pts, R_throat * cos(a))];
+    mf_c0 = [for (i = [0 : mf_n - 1]) _vdot3(mf_nb[i], mf_nw[i])];
+    mf_s0 = [for (i = [0 : mf_n - 1]) sqrt(max(1e-9, 1 - mf_c0[i] * mf_c0[i]))];
+    mf_e2 = [for (i = [0 : mf_n - 1])
+        _vmul3(_vsub3(mf_nw[i], _vmul3(mf_nb[i], mf_c0[i])), 1 / mf_s0[i])];
+    mf_w = mf_arc + 2;
+    mf_pts = [for (i = [0 : mf_n - 1])
+        each _swept_ball_sec(mf_E[i], mf_nb[i], mf_nw[i],
+                             mf_c0[i], mf_s0[i], mf_e2[i], r_mouth, mf_arc)];
+    mf_faces = [for (i = [0 : mf_n - 1])
+        for (j = [0 : mf_w - 1])
+            let(a = i * mf_w + j,
+                b = i * mf_w + (j + 1) % mf_w,
+                c = ((i + 1) % mf_n) * mf_w + (j + 1) % mf_w,
+                d = ((i + 1) % mf_n) * mf_w + j)
+            each [[a, b, c], [a, c, d]]];
+    polyhedron(points = mf_pts, faces = mf_faces, convexity = 10);
+}
+
+module bead_string_hole_swept_ball(pts, height, R_throat, r_mouth, hole_len, mf_n = 240, mf_arc = 16) {
+    translate([0, 0, height / 2])
+        bead_string_hole_plain(R_throat = R_throat, hole_len = hole_len);
+    bead_swept_ball_mouth_one(pts, height, R_throat, r_mouth, mf_n, mf_arc);
+    mirror([1, 0, 0])
+        bead_swept_ball_mouth_one(pts, height, R_throat, r_mouth, mf_n, mf_arc);
+}
+
+// ---- Non-circular face-filleted extrusion (erosion z-slabs) ----------------
+//
+// Carries bead.scad's quarter-round face fillet arc as uniform `offset(r=-u)`
+// erosion slices over any 2D outline passed as `children()`. Each slab takes
+// its base point's inset (inscribed-chord convention). `slice_overlap` adds an
+// optional extra height per slab (e.g. 0.005 mm on broad-face templates).
+module bead_extrude_filleted(height, fillet_radius, n_fillet = 32, slice_overlap = 0) {
+    c = fillet_radius;
+    side_len = height - 2 * c;
+    fillet_u = [for (i = [0 : n_fillet]) c - c * cos(-90 + 90 * i / n_fillet)];
+    fillet_z = [for (i = [0 : n_fillet]) c + c * sin(-90 + 90 * i / n_fillet)];
+    union() {
+        for (i = [0 : n_fillet - 1])
+            translate([0, 0, fillet_z[i]])
+                linear_extrude(height = fillet_z[i + 1] - fillet_z[i] + slice_overlap)
+                    offset(r = -fillet_u[i])
+                        children();
+        if (side_len > 0.001)
+            translate([0, 0, c])
+                linear_extrude(height = side_len)
+                    children();
+        for (k = [0 : n_fillet - 1])
+            translate([0, 0, height - fillet_z[k + 1]])
+                linear_extrude(height = fillet_z[k + 1] - fillet_z[k] + slice_overlap)
+                    offset(r = -fillet_u[k])
+                        children();
     }
 }

@@ -223,9 +223,12 @@ __marimo__/
 # Generated meshes never commit; only templates + params commit.
 *.stl
 *.3mf
+*.bak
 **/.tmp/
 regr-*/
 stl-forge-*/
-# Gradio app scratch (renders only)
+# Gradio app scratch (renders only) and any nested virtualenvs
 **/.render-scratch/
+**/.venv/
+**/.trace-venv/
 # Note: *.log is already ignored above (Django section).

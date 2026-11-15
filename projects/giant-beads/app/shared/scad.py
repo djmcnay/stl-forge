@@ -11,13 +11,20 @@ Renders land only in app/.render-scratch/.
 from __future__ import annotations
 
 import re
-import struct
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parents[1]        # .../giant-beads/app
 PROJECT_DIR = APP_DIR.parent                         # .../giant-beads
+REPO_ROOT = PROJECT_DIR.parent.parent                # repo root
+UTILITIES_DIR = REPO_ROOT / "utilities"
+if str(UTILITIES_DIR) not in sys.path:
+    sys.path.insert(0, str(UTILITIES_DIR))
+
+from core.stl_probe import probe_binary_header  # noqa: E402
+
 TEMPLATES_DIR = PROJECT_DIR / "templates"
 SCRATCH_DIR = APP_DIR / ".render-scratch"
 
@@ -197,16 +204,10 @@ def render_stl(stem: str, overrides: dict, out_path: Path | None = None) -> Path
 
 def probe_binary_stl(path: Path) -> tuple[int, int]:
     """(facet_count, byte_size) from the binary STL header and size."""
-    data = path.read_bytes()
-    if len(data) < 84 or b"facet normal" in data[:2048]:
-        raise RenderError(
-            f"{path}: not a valid binary STL ({len(data)} bytes)")
-    (n,) = struct.unpack_from("<I", data, 80)
-    if n <= 0:
-        raise RenderError(f"{path}: facet count at offset 80 is {n}")
-    if len(data) != 84 + 50 * n:
-        raise RenderError(f"{path}: size {len(data)} != 84 + 50*{n}")
-    return n, len(data)
+    try:
+        return probe_binary_header(path)
+    except ValueError as exc:
+        raise RenderError(str(exc)) from exc
 
 
 def probe_line(path: Path) -> str:

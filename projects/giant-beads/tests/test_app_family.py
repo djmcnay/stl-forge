@@ -112,3 +112,5 @@ def test_settings_note_uses_bear_width_and_thickness():
     note = family.settings_text(family.default_state())
     assert "Bear bead" in note
     assert "120 mm cheek width x 60 mm thick" in note
+    assert "Defender beads are 30 mm thick" not in note
+    assert "letter/bear/heart/star/Defender = width/2" in note

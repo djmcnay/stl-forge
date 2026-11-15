@@ -202,28 +202,11 @@ module mouth_2d() {
 
 // ---- filleted body -----------------------------------------------------
 n_fillet = 128;
-fillet_u = [for (i = [0 : n_fillet])
-                c - c * cos(-90 + 90 * i / n_fillet)];
-fillet_z = [for (i = [0 : n_fillet])
-                c + c * sin(-90 + 90 * i / n_fillet)];
 
 module bear_solid() {
-    union() {
-        for (i = [0 : n_fillet - 1])
-            translate([0, 0, fillet_z[i]])
-                linear_extrude(height = fillet_z[i + 1] - fillet_z[i] + 0.005)
-                    offset(r = -fillet_u[i])
-                        outer_2d();
-        if (H - 2 * c > 0.001)
-            translate([0, 0, c])
-                linear_extrude(height = H - 2 * c)
-                    outer_2d();
-        for (k = [0 : n_fillet - 1])
-            translate([0, 0, H - fillet_z[k + 1]])
-                linear_extrude(height = fillet_z[k + 1] - fillet_z[k] + 0.005)
-                    offset(r = -fillet_u[k])
-                        outer_2d();
-    }
+    bead_extrude_filleted(height = H, fillet_radius = c,
+                          n_fillet = n_fillet, slice_overlap = 0.005)
+        outer_2d();
 }
 
 module raised_fillet(h, fr, n = 16) {
@@ -264,8 +247,7 @@ module bear_body() {
         bear_solid();
         // plain string-hole bore along X, centred at mid-thickness
         translate([0, 0, H / 2])
-            rotate([0, 90, 0])
-                cylinder(h = 2 * (R + extra), r = R_throat, center = true);
+            bead_string_hole_plain(R_throat = R_throat, hole_len = R + extra);
         // inner-ear pockets on the front face
         translate([0, 0, H - inner_recess])
             linear_extrude(height = inner_recess + 0.5)

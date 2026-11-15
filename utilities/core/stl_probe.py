@@ -14,10 +14,99 @@ import argparse
 import re
 import struct
 import sys
+from pathlib import Path
+
+
+def validate_binary_stl(path: str | Path) -> str | None:
+    """Return None if *path* is a well-formed binary STL, else an error string.
+
+    Contract: file exists, has an 80-byte binary header (not an ASCII
+    ``facet normal`` document), a positive uint32 facet count ``n`` at byte
+    offset 80, and an exact file size of ``84 + 50 * n`` bytes.
+    """
+    p = Path(path)
+    if not p.is_file():
+        return f"missing STL {p}"
+    data = p.read_bytes()
+    if len(data) < 84:
+        return f"{p}: too small ({len(data)} bytes) for a binary STL"
+    if b"facet normal" in data[:2048]:
+        return f"{p}: ASCII STL, not a binary STL"
+    (n,) = struct.unpack_from("<I", data, 80)
+    if n <= 0:
+        return f"{p}: facet count at offset 80 is {n}"
+    if len(data) != 84 + 50 * n:
+        return f"{p}: size {len(data)} != 84 + 50*{n} (facet count {n})"
+    return None
+
+
+def probe_binary_header(path: str | Path) -> tuple[int, int]:
+    """Return ``(facet_count, byte_size)`` for a validated binary STL.
+
+    Raises ``ValueError`` if *path* fails ``validate_binary_stl``.
+    """
+    p = Path(path)
+    err = validate_binary_stl(p)
+    if err is not None:
+        raise ValueError(err)
+    data = p.read_bytes()
+    (n,) = struct.unpack_from("<I", data, 80)
+    return int(n), len(data)
+
+
+def binary_stl_stats(path: str | Path) -> tuple[int, float, float, float, float]:
+    """Return ``(facets, xmin, xmax, zmin, zmax)`` from a binary STL stream."""
+    p = Path(path)
+    data = p.read_bytes()
+    if len(data) < 84:
+        raise ValueError(f"{p}: too small for a binary STL")
+    (n,) = struct.unpack_from("<I", data, 80)
+    if len(data) < 84 + 50 * n:
+        raise ValueError(f"{p}: truncated binary STL")
+    xmin = xmax = zmin = zmax = None
+    for j in range(n):
+        off = 84 + j * 50
+        v = struct.unpack_from("<12f", data, off)
+        for k, zm in ((3, 5), (6, 8), (9, 11)):
+            x = v[k]
+            z = v[zm]
+            if xmin is None:
+                xmin = xmax = x
+                zmin = zmax = z
+            else:
+                if x < xmin:
+                    xmin = x
+                if x > xmax:
+                    xmax = x
+                if z < zmin:
+                    zmin = z
+                if z > zmax:
+                    zmax = z
+    return n, xmin, xmax, zmin, zmax
+
+
+def signed_volume(path: str | Path) -> tuple[int, float]:
+    """Return ``(facet_count, signed_volume_mm3)`` of a binary STL."""
+    p = Path(path)
+    err = validate_binary_stl(p)
+    if err is not None:
+        raise ValueError(err)
+    data = p.read_bytes()
+    (n,) = struct.unpack_from("<I", data, 80)
+    vol = 0.0
+    for i in range(n):
+        f = struct.unpack_from("<12f", data, 84 + 50 * i)
+        v0, v1, v2 = f[3:6], f[6:9], f[9:12]
+        vol += (
+            v0[0] * (v1[1] * v2[2] - v1[2] * v2[1])
+            + v0[1] * (v1[2] * v2[0] - v1[0] * v2[2])
+            + v0[2] * (v1[0] * v2[1] - v1[1] * v2[0])
+        ) / 6.0
+    return int(n), vol
 
 
 def load(path):
-    data = open(path, "rb").read()
+    data = Path(path).read_bytes()
     ascii_fmt = data[:5] == b"solid" and b"facet normal" in data[:4000]
     if ascii_fmt:
         verts = re.findall(
@@ -61,12 +150,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("stl")
     ap.add_argument("--slice-z", type=float)
+    ap.add_argument("--volume", action="store_true",
+                    help="also compute signed volume (binary STL)")
     args = ap.parse_args()
 
     fmt, n, size, tris = load(args.stl)
     x, y, z = bbox(tris)
     print(f"format {fmt} | facets {n} | bytes {size}")
     print(f"bbox x {x:.3f} y {y:.3f} z {z:.3f}")
+    if args.volume and fmt == "binary":
+        _, vol = signed_volume(args.stl)
+        print(f"volume {vol:.3f} mm^3")
 
     if args.slice_z is not None:
         ring = sorted({round(p[2], 6) for t in tris for p in t})

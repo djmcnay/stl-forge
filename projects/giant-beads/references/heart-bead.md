@@ -35,10 +35,14 @@ halfway, leaning sharp). The roundness dial does not move the hole axis.
 
 - Hole runs along X at `y=0, z=height/2` (centred on the cylinder,
   left-to-right viewed top-down on the face) - bead.scad orientation.
-- The mouth is the v2 spherical countersink sunk along the LOCAL wall
-  normal at the heart's own flank (97da1b1): the entry point is the
+- The mouth is the swept rolling-ball fillet (`bead_string_hole_swept_ball`
+  in `templates/bead_common.scad`, replacing the older v2 spherical
+  countersink): a ball of radius `r_mouth` rolled along the 3D bore-wall
+  intersection curve, with its 2D tangent corner sliver swept into a
+  closed polyhedron cutter at both entrances. The entry point is the
   scale-invariant INTERPOLATED `y=0` outline crossing
-  (`hole_entry_x`), recomputed per roundness - NOT the old band-style
+  (`hole_entry_x = bead_outline_crossing_x(hz_pts)`), recomputed per
+  roundness - NOT the old band-style
   `max outline x with |y| < 0.5` measurement, which was scale
   dependent and would drift the rim. bead.scad lands its bell at
   `width/2`, which is out in empty air for the heart; without the
@@ -47,7 +51,8 @@ halfway, leaning sharp). The roundness dial does not move the hole axis.
   must sit fully inside it - the same
   property bead.scad's own comment requires.
 - Face fillets are the bead.scad quarter-arc CARRIED AS EROSION
-  Z-SLICES: `n_fillet = 32`, same angles, uniform `offset(r=-u)` of the
+  Z-SLICES via `bead_extrude_filleted` in `templates/bead_common.scad`:
+  `n_fillet = 32`, same angles, uniform `offset(r=-u)` of the
   heart outline per slab, each slab taking its BASE point's inset
   (inscribed-chord convention, matching bead.scad's polyline arcs).
   A revolve cannot express this for a non-circular outline, and hull()
