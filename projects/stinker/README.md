@@ -32,8 +32,10 @@ writes (default `~/Downloads/stl-forge/stinker/`):
 | `stinker-thinker_cone.stl` | traffic cone, standing on its base plate | base down, orange |
 | `parts/stinker-thinker_{figure,toilet,plinth}.stl` | the three statue parts, in place, non-overlapping | load all three at once in Bambu Studio and answer **Yes** to "load as a single object with multiple parts", then give each part its own filament |
 
-At `figure_h = 120 mm` the statue is 99.7 × 65.1 mm on the plate and 125 mm
-tall (plinth 4.95 mm). The cone is 30.7 mm square and 42 mm tall.
+At `figure_h = 120 mm` the plinth is 99.7 × 65.1 mm and the statue 125 mm
+tall (plinth 4.95 mm); his head and arms lean 27.6 mm past the plinth's front
+edge, so the whole bounding box is 127.3 × 65.1 mm. The cone is 30.4 mm square
+and 42 mm tall.
 
 ### Printing notes
 
@@ -52,12 +54,13 @@ Open it in SolidCraft to edit by hand. The timeline is grouped into folders:
 
 | Folder | Contents |
 |---|---|
-| **1 · Figure — Rodin Thinker scan (rock removed)** | mesh import (`Thinker scan`), *Thinker → solid*, soles trimmed flat, *Remove the rock (keep the man)*, then *put feet on floor (Z0), backside over seat centre* |
-| ↳ **1a · Rock cutters** | nine named boxes, one per bit of rock (behind seat, under thighs, behind/above left calf, behind left heel, between shins, sliver in front of pedestal, skirts beside the seat). They are in **scan coordinates** (before the move), so resize one and the cut follows |
+| **1 · Figure — Rodin Thinker scan, turned square, rock removed** | mesh import (`Thinker scan`), *Thinker → solid*, soles trimmed flat, *put feet on floor (Z0), backside over seat centre*, *turn to face square to the toilet* (`figure_turn`, −25°: the scan stands 25° off his own front), then *remove the rock (keep the man)* |
+| ↳ **1a · Keep shapes** | eight round capsules (cylinder + end balls) hugging each shin, heel and foot. Rock inside them stays, so the legs keep a rounded back where the scan fused them to the rock. Move or resize one to hug a leg more tightly |
+| ↳ **1b · Rock blocks** | a low block round the feet (to Z 440), a block under the seat (top = `seat_h`, so his flattened backside sits exactly on the seat) and five rim blocks behind his bottom (to `seat_h` + 60). Blocks minus keep shapes are cut from the figure. All in world coordinates after the turn |
 | **2 · Toilet — parametric Japandi** | four oval sketches lofted into bowl + pedestal, seat ring, rear pedestal, hinge bar, cistern with rounded corners and flush button, raised lid leaning on the cistern |
 | **3 · Plinth — bathroom floor slab** | rounded slab under feet and toilet |
 | **4 · Traffic cone** | square base plate, cone, two raised bands, hollow inside, leans, onto the head, head-shaped socket (cut by the figure), lift by `cone_gap` |
-| **5 · Print prep** | toilet trimmed around the figure (clean separate parts), bowl-front sliver kept with the toilet, **scale statue → print size** by `k` |
+| **5 · Print prep** | toilet trimmed around the figure (clean separate parts), **scale statue → print size** by `k` |
 
 Everything before the last feature is at **statue scale**: the scan's own size,
 a figure 1696.8 mm tall. The last feature scales every body by
@@ -76,34 +79,36 @@ Statue mm unless marked **print**. The canonical list, with every comment, is
 |---|---|---|
 | `figure_h` | 120 mm (**print**) | figure height, floor to top of head: drives the whole print scale |
 | `k` | `figure_h / 1696.8 mm` | print scale (0.0707 at the default) |
-| `seat_h` | 665 mm | floor to top of seat: matched to where his backside sat on the rock |
+| `seat_h` | 665 mm | floor to top of seat; the rock cut stops here, so his backside sits exactly on it |
 | `seat_l`, `seat_w`, `seat_t`, `seat_cx` | 700, 600, 40, −70 mm | seat/bowl oval and its centre (he faces −X) |
 | `hole_l`, `hole_w` | 420, 330 mm | seat opening |
 | `foot_l`, `foot_w`, `foot_cx` | 470, 390, 60 mm | pedestal footprint |
 | `cis_x0`, `cis_d`, `cis_w`, `cis_z0`, `cis_h`, `cis_r` | 330, 250, 620, 540, 560, 70 mm | cistern front face, depth, width, bottom, height, corner radius |
 | `lid_t` | 35 mm | raised lid thickness |
-| `plinth_t`, `plinth_x0/x1`, `plinth_y0/y1`, `plinth_r` | 70, −650/760, −500/420, 120 mm | floor slab |
+| `plinth_t`, `plinth_x0/x1`, `plinth_y0/y1`, `plinth_r` | 70, −650/760, −460/460, 120 mm | floor slab |
 | `cone_h`, `cone_d0`, `cone_d1` | 560, 340, 80 mm | cone height, base and tip diameters |
 | `cone_base`, `cone_base_t` | 430, 35 mm | square base plate |
 | `cone_wall` | `2 mm / k` (**print** 2 mm) | wall |
 | `cone_band` | `0.7 mm / k` (**print** 0.7 mm) | how far the bands stand proud |
 | `cone_gap` | 0.3 mm (**print**) | socket clearance over the head |
-| `head_x`, `head_y`, `head_z` | −746.5, −417.3, 1534.7 mm | **figure-specific**: cranium centre (sphere fit of the scan) |
+| `figure_turn` | −25° | **figure-specific**: turn about Z that squares the figure up with the toilet |
+| `head_scan_x`, `head_scan_y`, `head_z` | −746.5, −417.3, 1534.7 mm | **figure-specific**: cranium centre (sphere fit of the scan), before the turn |
+| `head_x`, `head_y` | expressions (−852.9, −62.7 mm) | cranium centre after the turn: the cone is placed here |
 | `cone_seat` | 45 mm | cone base plane above the cranium centre, along its axis |
 | `cone_tilt_side`, `cone_tilt_fwd` | 12°, 8° | jaunty lean |
 
 ## Swapping the figure (the LOTR version)
 
-Only folder 1 and the three `head_*` parameters belong to the Thinker. For a new figure:
+Only folder 1, `figure_turn` and the `head_scan_x/y`, `head_z` parameters belong to the Thinker. For a new figure:
 
 1. **Get a closed mesh** (OBJ/STL/3MF). Import it, run *Convert Mesh*, and stand it on Z = 0 with the
-   backside over the origin, facing −X.
-2. **Remove whatever it sits on** with named cutter boxes in a "rock cutters" folder, as here. Horizontal
-   and vertical sections of the mesh show where the figure ends.
+   backside over the origin; set `figure_turn` so he faces −X squarely.
+2. **Remove whatever it sits on** as here: blocks over the rock, minus round keep shapes along the legs.
+   Horizontal and vertical sections of the mesh show where the figure ends.
 3. **Set `seat_h`** to the height of the underside of the backside, and the seat and pedestal sizes to suit
    the hips and legs.
 4. **Fit a sphere to the cranium** (least squares on the vertices of the top of the head) and enter its
-   centre as `head_x/y/z`. The cone then seats itself, and the socket cut takes the new head's shape.
+   centre (before the turn) as `head_scan_x/y` and `head_z`. The cone then seats itself, and the socket cut takes the new head's shape.
 5. **Set `k`** to `figure_h / <figure's own height>` and add a preset to `presets.json`.
 
 A standing or crouching character (Gollum on the loo, for instance) only changes steps 2 and 3.

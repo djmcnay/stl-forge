@@ -53,6 +53,19 @@ def test_derived_print_numbers_follow_k():
     assert d["derived_print_mm"]["plinth_thickness"] == pytest.approx(plinth * k, abs=0.01)
 
 
+def test_head_follows_the_figure_turn():
+    import math
+    d = load("param-defaults.json")["stinker_thinker"]
+    p = d["parameters"]
+    turn = math.radians(float(p["figure_turn"]["expression"].split()[0]))
+    sx = float(p["head_scan_x"]["expression"].split()[0])
+    sy = float(p["head_scan_y"]["expression"].split()[0])
+    # the cone is placed on head_x/y, which turn with the figure about the origin
+    assert "figure_turn" in p["head_x"]["expression"] and "figure_turn" in p["head_y"]["expression"]
+    assert d["derived_statue_mm"]["head_x"] == pytest.approx(sx * math.cos(turn) - sy * math.sin(turn), abs=0.01)
+    assert d["derived_statue_mm"]["head_y"] == pytest.approx(sx * math.sin(turn) + sy * math.cos(turn), abs=0.01)
+
+
 def test_export_script_writes_five_stls_and_stands_the_cone_up(tmp_path):
     preset = load("presets.json")["presets"]["thinker"]
     outs = stinker.output_paths("thinker", tmp_path)

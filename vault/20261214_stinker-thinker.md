@@ -62,3 +62,23 @@ Mistakes to avoid:
 k = 0.07072. Statue 99.7 × 65.1 × 125 mm. Volumes: figure 156,183, toilet 79,142, plinth 31,663 and cone
 5,173 mm³. Every part STL is 2-manifold. Re-export at 100 mm: statue 154,507 mm³, which is (100/120)³ of
 the 120 mm statue's 266,988 mm³.
+
+## Rework the same day: rock that was left, and a figure 25° off
+
+Feedback on version 1: brown rock still round the feet, calves and backside, and he sat at an angle.
+
+- **The angle.** The scan's own front is 25° off its X axis: renders from azimuths 160-240° in 7° steps
+  showed him square-on at ~205°. A `figure_turn` (−25° about Z, right after the floor move) fixes it, and
+  `head_x/y` are now expressions of the pre-turn `head_scan_x/y`, so the cone follows the turn.
+- **Rock removal by "blocks minus keep shapes"** instead of nine boxes in scan coordinates. Rock blocks
+  cover everything below the seat (and a rim behind the bottom); eight capsules (cylinder + balls) along the
+  shins, heels and feet are subtracted from the blocks first, so the legs survive. Designed in a numpy +
+  manifold3d preview (seconds per try), then rebuilt in SolidCraft with the same numbers.
+- **Union trap:** a cylinder's end circle lying exactly on its end ball (same radius) failed the SMLib union
+  ("more than two faces meet ... wrong sector"). Balls 1 mm larger than the cylinder fixed it.
+- **`body_name` on `solid.combine` is ignored:** the result keeps the target's name, so name the first
+  primitive what the combined body should be called.
+- **Contact with the seat:** the rock block's top is `seat_h`, so the cut leaves his backside flat exactly on
+  the seat plane: toilet and figure touch, no gap.
+- The old *keep the bowl-front sliver* join had nothing left to join and was deleted.
+- New numbers: figure 139,468 mm³, toilet 90,855, plinth 31,664, cone 5,126 (print mm³ at 120 mm).

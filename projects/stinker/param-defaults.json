@@ -21,7 +21,7 @@
       },
       "seat_h": {
         "expression": "665 mm",
-        "comment": "Statue mm: floor to top of toilet seat (matched to the Thinker's backside)"
+        "comment": "Statue mm: floor to top of toilet seat; the rock cut stops here, so his flattened backside sits exactly on the seat"
       },
       "seat_l": {
         "expression": "700 mm",
@@ -100,11 +100,11 @@
         "comment": "Statue mm: plinth back edge X"
       },
       "plinth_y0": {
-        "expression": "-500 mm",
-        "comment": "Statue mm: plinth right edge Y"
+        "expression": "-460 mm",
+        "comment": "Statue mm: plinth right edge Y (figure is centred on Y 0 after the turn)"
       },
       "plinth_y1": {
-        "expression": "420 mm",
+        "expression": "460 mm",
         "comment": "Statue mm: plinth left edge Y"
       },
       "plinth_r": {
@@ -143,13 +143,25 @@
         "expression": "0.3 mm",
         "comment": "PRINT clearance between cone socket and head"
       },
-      "head_x": {
+      "figure_turn": {
+        "expression": "-25 deg",
+        "comment": "Turn of the figure about Z so he faces the toilet's front (-X) squarely; the scan stands about 25 deg off"
+      },
+      "head_scan_x": {
         "expression": "-746.5 mm",
-        "comment": "Figure-specific: cranium centre X (sphere fit of the scan)"
+        "comment": "Figure-specific: cranium centre X before the figure_turn (sphere fit of the scan)"
+      },
+      "head_scan_y": {
+        "expression": "-417.3 mm",
+        "comment": "Figure-specific: cranium centre Y before the figure_turn"
+      },
+      "head_x": {
+        "expression": "head_scan_x * cos(figure_turn) - head_scan_y * sin(figure_turn)",
+        "comment": "Cranium centre X after the figure_turn (follows head_scan_x/y)"
       },
       "head_y": {
-        "expression": "-417.3 mm",
-        "comment": "Figure-specific: cranium centre Y"
+        "expression": "head_scan_x * sin(figure_turn) + head_scan_y * cos(figure_turn)",
+        "comment": "Cranium centre Y after the figure_turn (follows head_scan_x/y)"
       },
       "head_z": {
         "expression": "1534.7 mm",
@@ -171,21 +183,31 @@
     "derived_print_mm": {
       "k": 0.0707213578501,
       "figure_height": 120.0,
-      "statue_footprint_x": 99.72,
+      "statue_footprint_x": 127.34,
       "statue_footprint_y": 65.06,
       "statue_height_incl_plinth": 124.95,
       "plinth_thickness": 4.95,
       "seat_height_above_plinth": 47.03,
-      "cone_upright_width": 30.75,
+      "cone_upright_width": 30.41,
       "cone_upright_height": 42.08,
       "cone_wall": 2.0,
-      "cone_band_proud": 0.7
+      "cone_band_proud": 0.7,
+      "note": "footprint is the whole statue's bounding box: his head and arms lean 27.6 mm past the plinth's front edge"
     },
     "measured_print_volumes_mm3": {
-      "figure": 156183.2,
-      "toilet": 79142.4,
-      "plinth": 31662.7,
-      "cone": 5173.0
+      "figure": 139468.1,
+      "toilet": 90854.9,
+      "plinth": 31664.4,
+      "cone": 5126.3
+    },
+    "derived_statue_mm": {
+      "head_x": -852.92,
+      "head_y": -62.72
+    },
+    "rock_removal": {
+      "how": "Folder 1b's rock blocks minus folder 1a's keep shapes (round shins, heels and feet) are cut from the turned figure; both are in world coordinates after the turn",
+      "keep_shapes": "8 capsules (cylinder + end balls 1 mm larger than the cylinder, so the union has no tangent edges)",
+      "rock_blocks": "low block round the feet (to Z 440), block under the seat (to seat_h), five rim blocks behind the bottom (to seat_h + 60)"
     }
   }
 }
