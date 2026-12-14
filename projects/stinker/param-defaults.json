@@ -1,0 +1,191 @@
+{
+  "project": "stinker",
+  "note": "Canonical user parameters of the SolidCraft model solidcraft/stinker-thinker.sc, as expressions exactly as stored in the design. 'Statue mm' values are in the scan's own scale (figure 1696.8 mm tall); the timeline's last feature scales every body by k = figure_h / 1696.8 mm, so only figure_h, cone_gap and the '/ k' expressions are print millimetres. tests/test_param_defaults.py guards this file.",
+  "stinker_thinker": {
+    "design": "solidcraft/stinker-thinker.sc",
+    "source_scan": {
+      "file": "Rodin_Thinker.obj",
+      "origin": "3D scan by Rigsters (Rodin, The Thinker)",
+      "units": "m",
+      "up_axis": "Y",
+      "triangles": 50974
+    },
+    "parameters": {
+      "figure_h": {
+        "expression": "120 mm",
+        "comment": "PRINT height of the figure, floor to top of head (drives the final scale)"
+      },
+      "k": {
+        "expression": "figure_h / 1696.8 mm",
+        "comment": "Print scale: the model is built at statue scale (scan, 1696.8 mm figure) and shrunk by k at the end"
+      },
+      "seat_h": {
+        "expression": "665 mm",
+        "comment": "Statue mm: floor to top of toilet seat (matched to the Thinker's backside)"
+      },
+      "seat_l": {
+        "expression": "700 mm",
+        "comment": "Statue mm: seat/bowl oval length (front-back)"
+      },
+      "seat_w": {
+        "expression": "600 mm",
+        "comment": "Statue mm: seat/bowl oval width"
+      },
+      "seat_t": {
+        "expression": "40 mm",
+        "comment": "Statue mm: seat thickness"
+      },
+      "seat_cx": {
+        "expression": "-70 mm",
+        "comment": "Statue mm: seat oval centre along X (figure faces -X)"
+      },
+      "hole_l": {
+        "expression": "420 mm",
+        "comment": "Statue mm: seat opening length"
+      },
+      "hole_w": {
+        "expression": "330 mm",
+        "comment": "Statue mm: seat opening width"
+      },
+      "foot_l": {
+        "expression": "470 mm",
+        "comment": "Statue mm: pedestal footprint length"
+      },
+      "foot_w": {
+        "expression": "390 mm",
+        "comment": "Statue mm: pedestal footprint width"
+      },
+      "foot_cx": {
+        "expression": "60 mm",
+        "comment": "Statue mm: pedestal footprint centre X"
+      },
+      "cis_x0": {
+        "expression": "330 mm",
+        "comment": "Statue mm: cistern front face X"
+      },
+      "cis_d": {
+        "expression": "250 mm",
+        "comment": "Statue mm: cistern depth"
+      },
+      "cis_w": {
+        "expression": "620 mm",
+        "comment": "Statue mm: cistern width"
+      },
+      "cis_z0": {
+        "expression": "540 mm",
+        "comment": "Statue mm: cistern bottom height"
+      },
+      "cis_h": {
+        "expression": "560 mm",
+        "comment": "Statue mm: cistern height"
+      },
+      "cis_r": {
+        "expression": "70 mm",
+        "comment": "Statue mm: cistern corner radius"
+      },
+      "lid_t": {
+        "expression": "35 mm",
+        "comment": "Statue mm: raised lid thickness"
+      },
+      "plinth_t": {
+        "expression": "70 mm",
+        "comment": "Statue mm: bathroom-floor plinth thickness"
+      },
+      "plinth_x0": {
+        "expression": "-650 mm",
+        "comment": "Statue mm: plinth front edge X"
+      },
+      "plinth_x1": {
+        "expression": "760 mm",
+        "comment": "Statue mm: plinth back edge X"
+      },
+      "plinth_y0": {
+        "expression": "-500 mm",
+        "comment": "Statue mm: plinth right edge Y"
+      },
+      "plinth_y1": {
+        "expression": "420 mm",
+        "comment": "Statue mm: plinth left edge Y"
+      },
+      "plinth_r": {
+        "expression": "120 mm",
+        "comment": "Statue mm: plinth corner radius"
+      },
+      "cone_h": {
+        "expression": "560 mm",
+        "comment": "Statue mm: cone height above its base plate"
+      },
+      "cone_d0": {
+        "expression": "340 mm",
+        "comment": "Statue mm: cone diameter at the base plate"
+      },
+      "cone_d1": {
+        "expression": "80 mm",
+        "comment": "Statue mm: cone diameter at the tip"
+      },
+      "cone_base": {
+        "expression": "430 mm",
+        "comment": "Statue mm: square base plate side"
+      },
+      "cone_base_t": {
+        "expression": "35 mm",
+        "comment": "Statue mm: base plate thickness"
+      },
+      "cone_wall": {
+        "expression": "2 mm / k",
+        "comment": "Cone wall: 2 mm when printed"
+      },
+      "cone_band": {
+        "expression": "0.7 mm / k",
+        "comment": "Raised reflective bands: 0.7 mm proud when printed"
+      },
+      "cone_gap": {
+        "expression": "0.3 mm",
+        "comment": "PRINT clearance between cone socket and head"
+      },
+      "head_x": {
+        "expression": "-746.5 mm",
+        "comment": "Figure-specific: cranium centre X (sphere fit of the scan)"
+      },
+      "head_y": {
+        "expression": "-417.3 mm",
+        "comment": "Figure-specific: cranium centre Y"
+      },
+      "head_z": {
+        "expression": "1534.7 mm",
+        "comment": "Figure-specific: cranium centre Z"
+      },
+      "cone_seat": {
+        "expression": "45 mm",
+        "comment": "Statue mm: cone base plane above the cranium centre, along the cone axis"
+      },
+      "cone_tilt_side": {
+        "expression": "12 deg",
+        "comment": "Sideways lean of the cone"
+      },
+      "cone_tilt_fwd": {
+        "expression": "8 deg",
+        "comment": "Forward lean of the cone (head is bowed)"
+      }
+    },
+    "derived_print_mm": {
+      "k": 0.0707213578501,
+      "figure_height": 120.0,
+      "statue_footprint_x": 99.72,
+      "statue_footprint_y": 65.06,
+      "statue_height_incl_plinth": 124.95,
+      "plinth_thickness": 4.95,
+      "seat_height_above_plinth": 47.03,
+      "cone_upright_width": 30.75,
+      "cone_upright_height": 42.08,
+      "cone_wall": 2.0,
+      "cone_band_proud": 0.7
+    },
+    "measured_print_volumes_mm3": {
+      "figure": 156183.2,
+      "toilet": 79142.4,
+      "plinth": 31662.7,
+      "cone": 5173.0
+    }
+  }
+}

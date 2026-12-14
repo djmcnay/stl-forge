@@ -28,7 +28,8 @@ use a project's Gradio workbench) and adjust dimensions with sliders.
 │   └── references/              # CAD route comparisons, Bambu .3mf spec, shape acceptance
 ├── projects/        # Self-contained parametric part families
 │   ├── giant-beads/             # Giant friendship-bracelet beads + Gradio workbench + trace tools
-│   └── cards/                   # Playing-card deck boxes (UNO Junior, Poker, Bridge)
+│   ├── cards/                   # Playing-card deck boxes (UNO Junior, Poker, Bridge)
+│   └── stinker/                 # "The Stinker" novelty statue: Thinker on a toilet + traffic cone (SolidCraft)
 ├── vault/           # Obsidian vault for dated engineering notes (YYYYMMDD_topic.md)
 └── archive/         # Archived out-of-scope research (kept for provenance)
 ```
@@ -44,6 +45,7 @@ use a project's Gradio workbench) and adjust dimensions with sliders.
   - `pytest` and `numpy` for running the project test suites and mesh checker (`projects/giant-beads/tools/stl_check.py`).
   - `Pillow` for annotated delivery overlays (`utilities/core/annotate_preview.py`).
   - A local virtualenv under `projects/giant-beads/app/.venv` with `gradio` for the interactive 3D workbench.
+  - The SolidCraft app (its `solidcraft-cli`) for `projects/stinker/` and for editing the `.sc` models.
 
 ---
 
@@ -85,7 +87,21 @@ python3 projects/cards/main.py --card poker --deck-t 20 --save-to /tmp/cards-out
 
 Validated card dimensions (`uno-junior`, `poker`, `bridge`) live in `projects/cards/card-sizes.json`. Both the SolidCraft B-rep source (`projects/cards/solidcraft/uno-junior-box.sc`) and the dimensionally identical OpenSCAD template (`projects/cards/templates/uno_junior_box.scad`) are maintained in lockstep. See `projects/cards/README.md`.
 
-### 3. Generic Storage Boxes & Preset Suites (`utilities/forge.py`)
+### 3. The Stinker Statue (`projects/stinker/`)
+
+A novelty statue after Banksy's "The Stinker": a 3D-scanned Rodin *Thinker* on a parametric Japandi toilet and bathroom-floor plinth, with a separately printed traffic cone for his head. The model lives in SolidCraft (`projects/stinker/solidcraft/stinker-thinker.sc`); the builder re-exports it headlessly through `solidcraft-cli` at any size (about 1-2 minutes):
+
+```bash
+# Statue + cone + per-part STLs at the default 120 mm figure height
+python3 projects/stinker/main.py
+
+# Smaller, with a looser cone fit
+python3 projects/stinker/main.py --figure-h 90 --cone-gap 0.4 --save-to /tmp/stinker
+```
+
+Requires the SolidCraft app (for `solidcraft-cli`). See `projects/stinker/README.md`.
+
+### 4. Generic Storage Boxes & Preset Suites (`utilities/forge.py`)
 
 Run the generic renderer against the built-in open-top box presets (`drawer_organiser`, `cable_tidy`, `screw_tray`, `pencil_cup`) or any project's `presets.json`:
 
@@ -109,6 +125,7 @@ All exported meshes are **binary STL by design** (`--export-format=binstl`: 80-b
 ```bash
 # Run all unit, contract, and OpenSCAD render tests across projects
 python3 -m pytest projects/giant-beads/tests projects/cards/tests -q
+python3 -m pytest projects/stinker/tests -q   # separate run (each project has its own main.py)
 
 # Inspect STL format, facet count, bounding box, signed volume, and Z-plane cross-section
 python3 utilities/core/stl_probe.py /path/to/model.stl --volume --slice-z 30

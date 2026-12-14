@@ -1,7 +1,7 @@
 ---
 name: stl-forge
 description: "Parametric STL generation from code via the OpenSCAD CLI: generic template pipeline plus finished project families."
-version: 0.10.0
+version: 0.11.0
 author: Araminta Milland-Wilde (araminta), Hermes Agent
 license: MIT
 platforms: [linux, macos, windows]
@@ -19,7 +19,7 @@ parameter block in a `.scad` template, or write named presets into
 project `.3mf` for every multi-part preset (one object, two parts,
 per-part filament slots pre-assigned - no painting in the slicer), plus
 shaded preview PNGs (five inspection angles per part: iso, front, top,
-bottom, hole) for inspection before slicing. Ships box, giant-bead, and card-accessory families.
+bottom, hole) for inspection before slicing. Ships box, giant-bead, card-accessory and Stinker-statue families.
 
 ## Repo Tidiness & Documentation Hygiene (Mandatory)
 
@@ -113,8 +113,22 @@ python3 projects/giant-beads/main.py --width 120 --letters "C A M I L A" --parts
 python3 projects/cards/main.py --save-to /tmp/cards-check --previews
 ```
 
-Read `projects/giant-beads/README.md` and `projects/cards/README.md` for each
-project's full contract. The template-direct pipeline below remains the shared
+- **`projects/stinker/`**: a novelty statue after Banksy's "The Stinker":
+  a scanned Rodin Thinker on a parametric Japandi toilet and floor plinth, plus
+  a separately printed traffic cone. The geometry is SolidCraft-only
+  (`solidcraft/stinker-thinker.sc`, timeline grouped into labelled folders);
+  `main.py` re-exports it headlessly with `solidcraft-cli run --in ... --param
+  figure_h=...` (about 1-2 min) and validates the five STLs. Built so the
+  figure can be swapped (a LOTR version is planned): read its README's
+  "Swapping the figure" and `vault/20261214_stinker-thinker.md` before
+  touching a scanned figure:
+
+```bash
+python3 projects/stinker/main.py --figure-h 120 --save-to /tmp/stinker-check
+```
+
+Read `projects/giant-beads/README.md`, `projects/cards/README.md` and
+`projects/stinker/README.md` for each project's full contract. The template-direct pipeline below remains the shared
 library; a finished project uses `utilities/forge.py` and owns its parameters
 afterwards.
 

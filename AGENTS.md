@@ -37,7 +37,7 @@ No other top-level files or directories are permitted (tool-managed directories 
 ├── .gitignore       # Ignores *.stl, *.3mf, *.bak, **/.tmp/, **/.render-scratch/, **/.venv/
 ├── LICENSE          # MIT license
 ├── utilities/       # Shared headless pipeline, STL probe & core helpers
-├── projects/        # Self-contained part families (giant-beads, cards, ...)
+├── projects/        # Self-contained part families (giant-beads, cards, stinker)
 ├── vault/           # Obsidian vault for dated learnings (YYYYMMDD_topic.md + YAML frontmatter)
 └── archive/         # Out-of-scope historical research (not imported or built)
 ```
@@ -125,6 +125,7 @@ python3 utilities/forge.py --out /tmp/stl-forge-check
 
 # 2. Run all project test suites
 python3 -m pytest projects/giant-beads/tests projects/cards/tests -q
+python3 -m pytest projects/stinker/tests -q   # separate run: each project has its own main.py
 
 # 3. Clean up any temporary scratch directories created during verification
 rm -rf /tmp/stl-forge-check

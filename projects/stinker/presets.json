@@ -1,0 +1,16 @@
+{
+  "presets": {
+    "thinker": {
+      "design": "solidcraft/stinker-thinker.sc",
+      "figure_h_mm": 120,
+      "cone_gap_mm": 0.3,
+      "bodies": {
+        "figure": "Rodin_Thinker",
+        "toilet": "Toilet",
+        "plinth": "Plinth",
+        "cone": "Cone"
+      },
+      "note": "Rodin's Thinker on a Japandi toilet with a traffic cone - after Banksy's 'The Stinker' (Soho, 2015)."
+    }
+  }
+}
