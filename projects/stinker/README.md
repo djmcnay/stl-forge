@@ -55,8 +55,8 @@ Open it in SolidCraft to edit by hand. The timeline is grouped into folders:
 | Folder | Contents |
 |---|---|
 | **1 · Figure — Rodin Thinker scan, turned square, rock removed** | mesh import (`Thinker scan`), *Thinker → solid*, soles trimmed flat, *put feet on floor (Z0), backside over seat centre*, *turn to face square to the toilet* (`figure_turn`, −25°: the scan stands 25° off his own front), then *remove the rock (keep the man)* |
-| ↳ **1a · Keep shapes** | eight round capsules (cylinder + end balls) hugging each shin, heel and foot. Rock inside them stays, so the legs keep a rounded back where the scan fused them to the rock. Move or resize one to hug a leg more tightly |
-| ↳ **1b · Rock blocks** | a low block round the feet (to Z 440), a block under the seat (top = `seat_h`, so his flattened backside sits exactly on the seat) and five rim blocks behind his bottom (to `seat_h` + 60). Blocks minus keep shapes are cut from the figure. All in world coordinates after the turn |
+| ↳ **1a · Keep shapes** | tapered bands along each leg, each fitted to the scan's cross-section every 80 mm (radius + 8 mm), round heels, and a foot outline per foot traced from slices of the scan, raised 160 mm. Rock inside them stays, so the backs of the legs (fused to the rock in the scan) come out as smooth rounded calves |
+| ↳ **1b · Rock blocks** | a low block round the feet (to Z 140), a block behind the legs and under the seat (top = `seat_h`, so his flattened backside sits exactly on the seat) and five rim blocks behind his bottom (to `seat_h` + 70). Blocks minus keep shapes are cut from the figure. All in world coordinates after the turn |
 | **2 · Toilet — parametric Japandi** | four oval sketches lofted into bowl + pedestal, seat ring, rear pedestal, hinge bar, cistern with rounded corners and flush button, raised lid leaning on the cistern |
 | **3 · Plinth — bathroom floor slab** | rounded slab under feet and toilet |
 | **4 · Traffic cone** | square base plate, cone, two raised bands, hollow inside, leans, onto the head, head-shaped socket (cut by the figure), lift by `cone_gap` |

@@ -195,8 +195,8 @@
       "note": "footprint is the whole statue's bounding box: his head and arms lean 27.6 mm past the plinth's front edge"
     },
     "measured_print_volumes_mm3": {
-      "figure": 139468.1,
-      "toilet": 90854.9,
+      "figure": 137777.1,
+      "toilet": 90404.3,
       "plinth": 31664.4,
       "cone": 5126.3
     },
@@ -205,7 +205,7 @@
       "head_y": -62.72
     },
     "rock_removal": {
-      "how": "Folder 1b's rock blocks minus folder 1a's keep shapes (round shins, heels and feet) are cut from the turned figure; both are in world coordinates after the turn",
+      "how": "Folder 1b's rock blocks minus folder 1a's keep shapes (tapered leg bands fitted to the scan every 80 mm, round heels, and foot outlines traced from scan slices) are cut from the turned figure; both are in world coordinates after the turn",
       "keep_shapes": "8 capsules (cylinder + end balls 1 mm larger than the cylinder, so the union has no tangent edges)",
       "rock_blocks": "low block round the feet (to Z 440), block under the seat (to seat_h), five rim blocks behind the bottom (to seat_h + 60)"
     }

@@ -82,3 +82,10 @@ Feedback on version 1: brown rock still round the feet, calves and backside, and
   the seat plane: toilet and figure touch, no gap.
 - The old *keep the bowl-front sliver* join had nothing left to join and was deleted.
 - New numbers: figure 139,468 mm³, toilet 90,855, plinth 31,664, cone 5,126 (print mm³ at 120 mm).
+
+## Second rework: boots and slippers
+
+- Visual review of the first rock cut found the keep capsules about twice the real leg radius: calves looked like boots, heels like balls, feet like slippers on slabs.
+- Fix: fit a circle to each leg's scan slice every 20 mm, chain tapered capsules (cone + end balls) through the fits at Z 130–530 with radius fit + 8 mm, and trace a foot outline per foot from slices (Z 5–130), extruded as a prism. Low rock block lowered to Z 140.
+- Make each cone band tangent to its end balls (shorten and shrink it by the slope); a cone ending at the ball's equator leaves a visible ridge.
+- Figure print volume 137,777 mm³; toilet 90,404 mm³ (the toilet is trimmed round the figure, so it moves too).
